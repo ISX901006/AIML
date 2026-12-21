@@ -1,0 +1,279 @@
+
+<section class="lec" id="L3" data-nav="L03 分類">
+<h2>Lecture 03　分類</h2>
+<div class="lead"><p>前兩講的主角是迴歸，標籤是連續的數字，損失平滑好算。分類的標籤只有「是」或「不是」，真正在意的 0–1 loss 又像階梯，梯度處處為 0。這一講的做法是讓模型先輸出一個分數 $f(x)$，再切一刀變成類別。於是出現三個問題：這一刀切得好不好怎麼評估，分數用什麼損失來訓練，以及用什麼模型產生分數。最後再從兩類推廣到多類。</p><p>這一講把標籤從 $\{0,1\}$ 改成 $\{-1,+1\}$，好處是「預測正確」可以寫成 $yf(x)\gt0$ 一個式子。</p></div>
+
+<section class="u" id="u31"><h3>3.1　分類指標：accuracy 之外</h3>
+<p>先談怎麼打分數，因為分數打錯，後面訓練得再好也沒意義。假設只有 5% 的貸款會違約，一個永遠說「不會違約」的模型準確率是 95%，卻一個違約都抓不到。問題出在準確率把兩種錯誤混在一起算。把錯誤分開記，就得到混淆矩陣和一整組指標；再讓門檻滑動，就得到 ROC 曲線。</p>
+<table><thead><tr><th>混淆矩陣</th><th>預測為正</th><th>預測為負</th></tr></thead><tbody><tr><td>實際為正</td><td>TP（真陽性）</td><td>FN（偽陰性，漏抓）</td></tr><tr><td>實際為負</td><td>FP（偽陽性，誤報）</td><td>TN（真陰性）</td></tr></tbody></table>
+<div class="key"><h5>Precision、recall 與 F1</h5><dl>
+<dt>定義</dt><dd>精確率 $\text{Precision}=\frac{TP}{TP+FP}$：我說是正的，有多少真的是。召回率 $\text{Recall}=\text{TPR}=\frac{TP}{TP+FN}$：真正的正例，我抓到多少。$F_1=\frac{2PR}{P+R}$，更一般的 $F_\beta=(1+\beta^2)\frac{PR}{\beta^2P+R}$。</dd>
+<dt>推導</dt><dd>$F_1$ 是調和平均：$\frac1{F_1}=\frac12\bigl(\frac1P+\frac1R\bigr)=\frac12\cdot\frac{(TP+FP)+(TP+FN)}{TP}$，所以 $F_1=\frac{2TP}{2TP+FP+FN}$。TN 不出現，因此負例再多也灌不了水。</dd>
+<dt>影響</dt><dd>漏抓代價高（疾病篩檢）看 recall，誤報代價高（垃圾信刪信）看 precision。$\beta\gt1$ 更重視 recall。</dd>
+<dt>數值例</dt><dd>$P=1,R=0.01$：算術平均 $0.505$，看起來還行；$F_1\approx0.02$，揭穿它。</dd>
+<dt>失效</dt><dd>precision 依賴正例比例，同一個模型搬到正例更少的族群，precision 會掉。完全沒預測正例時分母為 0，無定義。</dd></dl></div>
+<div class="key"><h5>ROC 曲線與 AUC</h5><dl>
+<dt>定義</dt><dd>門檻 $a$：$f(x)\ge a$ 判正。$\text{TPR}=\frac{TP}{TP+FN}$，$\text{FPR}=\frac{FP}{FP+TN}$。ROC 是讓 $a$ 從高掃到低時 $(\text{FPR},\text{TPR})$ 畫出的曲線，AUC 是曲線下面積。</dd>
+<dt>推導</dt><dd>AUC 等於隨機抽一正一負，正例分數較高的機率（平手算一半）。看圖：門檻往下掃，每遇到一個負例，曲線往右走一小步，寬 $1/n_-$，此時高度是分數比它高的正例比例。所有小長條加起來，就是「贏的配對數 $/(n_+n_-)$」。</dd>
+<dt>影響</dt><dd>AUC 評估排序能力，和門檻無關。0.5 等於亂猜，1 是完美，低於 0.5 就把分數反號，得 $1-\text{AUC}$。</dd>
+<dt>數值例</dt><dd>見下方例題，$\text{AUC}=7/9$。</dd>
+<dt>失效</dt><dd>嚴重不平衡時 FPR 分母很大，ROC 可能過度樂觀，要一起看 precision。AUC 只看排序，機率是否準確（校準）它不管。</dd></dl></div>
+<figure class="fig" id="f-roc"><b>滑動門檻，看混淆矩陣與 ROC 同步變化</b>
+<label class="rng"><span>門檻 $a$</span><input type="range" id="roc-a" min="-30" max="45" value="10"><output id="roc-ao"></output></label>
+<label class="rng"><span>兩類分離程度</span><input type="range" id="roc-s" min="0" max="35" value="18"><output id="roc-so"></output></label>
+<label class="rng"><span>正例比例</span><input type="range" id="roc-p" min="1" max="50" value="30"><output id="roc-po"></output></label>
+<svg role="img" aria-label="分數分布與 ROC 曲線"></svg><p class="read" id="roc-r"></p>
+<figcaption>門檻往左移，recall 與 FPR 一起上升，點沿曲線往右上走，曲線本身不變。改變分離程度才會改變曲線。改變正例比例時，ROC 完全不動，precision 卻會大變。</figcaption></figure>
+<div class="eg"><b>例題　混淆矩陣與 AUC</b><p>1000 筆貸款，50 筆違約。模型標出 60 筆，其中 40 筆真的違約。</p><ol>
+<li>$TP=40,\;FP=20,\;FN=10,\;TN=930$。</li>
+<li>Accuracy $=970/1000=97\%$，只比「全猜不違約」的 95% 高一點。</li>
+<li>Precision $=40/60\approx0.667$，Recall $=40/50=0.8$，$F_1=80/(80+20+10)\approx0.727$，FPR $=20/950\approx0.021$。</li>
+<li>AUC 小例：正例分數 $0.9,0.6,0.4$，負例 $0.7,0.3,0.2$。贏的配對：$0.9$ 贏 3 個，$0.6$ 贏 2 個，$0.4$ 贏 2 個，共 $7$，$\text{AUC}=7/9\approx0.778$。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>降低門檻時 recall 一定不減，precision 卻不一定下降，它會上下跳動，因為分子分母同時變。這是講義特別標出的一點。</p></div>
+<h4>練習</h4>
+<details><summary>對所有分數套用嚴格遞增函數（例如 sigmoid），AUC 與 accuracy 會變嗎？</summary><div>AUC 不變，因為排序不變。accuracy 若門檻沒有跟著轉換就會變。</div></details>
+<details><summary>模型輸出全部相同的分數，AUC 是多少？</summary><div>每一對都平手，各算一半，$\text{AUC}=0.5$。</div></details>
+</section>
+
+<section class="u" id="u32"><h3>3.2　凸的替身：為什麼可以不直接最小化錯誤率</h3>
+<p>我們真正想降低的是錯誤率，也就是 0–1 loss 的風險，但它不連續又不凸，沒辦法用 2.4 節的工具。1.1 節已經看過三條壓在它上面的凸曲線：hinge、logistic、exponential。問題是，最小化替身得到的答案，還是原本問題的答案嗎？這一節證明兩件事：方向對（校準），而且差距可以換算（比較定理）。</p>
+<div class="key"><h5>替身風險（$\varphi$-risk）與校準（calibration）</h5><dl>
+<dt>定義</dt><dd>$R_\varphi(f)=\mathbb E[\varphi(yf(x))]$，$\varphi$ 凸、不增，且 $\varphi(u)\ge\mathbf 1_{u\le0}$。固定 $x$、$\eta=\mathbb P(y=+1\mid x)$ 時，條件 $\varphi$-風險 $L_\varphi(\eta,u)=\eta\varphi(u)+(1-\eta)\varphi(-u)$，最小值記為 $H_\varphi(\eta)$。校準的意思是：最小化 $R_\varphi$ 的 $f_\varphi$ 取正負號就是 Bayes 分類器。</dd>
+<dt>推導</dt><dd>設 $\eta\gt\frac12$。$L_\varphi$ 在 $u=0$ 的斜率是 $\eta\varphi'(0)-(1-\eta)\varphi'(0)=(2\eta-1)\varphi'(0)\lt0$，往右走會變小；又因為凸，左邊全都不比 0 好。所以最小點一定在 $u\gt0$，正負號正確。$\eta\lt\frac12$ 對稱。</dd>
+<dt>影響</dt><dd>只需要「凸，且在 0 可微、斜率為負」這麼弱的條件，就保證方向正確。三個常用替身都符合。</dd>
+<dt>數值例</dt><dd>$\eta=0.8$：hinge 最小點 $u^*=1$；exponential $\frac12\ln4\approx0.693$；logistic $\ln4\approx1.386$，全是正的。</dd>
+<dt>前提</dt><dd>要在所有可測函數上最小化。限制在線性函數等小家族時，最小化替身和最小化 0–1 風險的結果可能不同。$\eta=\frac12$ 處不作保證，也無所謂。</dd></dl></div>
+<figure class="fig" id="f-cal"><b>條件 $\varphi$-風險與最小點</b>
+<label class="rng"><span>$\eta=\mathbb P(y{=}{+}1\mid x)$</span><input type="range" id="cal-e" min="2" max="98" value="80"><output id="cal-o"></output></label>
+<svg role="img" aria-label="三種損失的條件風險曲線"></svg><p class="read" id="cal-r"></p>
+<figcaption>圓點是各曲線的最小點。拉動 $\eta$ 越過 0.5，三個最小點一起從正變負。hinge 的最小點只會是 $\pm1$，不帶機率資訊；另外兩個隨 $\eta$ 連續變化，可以反推出機率。</figcaption></figure>
+<h4>推導：三個最小點從哪來</h4>
+<p>exponential：$-\eta e^{-u}+(1-\eta)e^u=0\Rightarrow e^{2u}=\frac\eta{1-\eta}\Rightarrow u^*=\frac12\log\frac\eta{1-\eta}$，正是 AdaBoost 裡 $\alpha_t$ 的形式。logistic：同樣微分得 $u^*=\log\frac\eta{1-\eta}$，反過來 $\eta=\frac1{1+e^{-u^*}}$，所以 logistic 迴歸的輸出能解讀成機率。hinge：$L_\varphi$ 在 $[-1,1]$ 是直線，斜率 $1-2\eta$，最小點落在端點 $\operatorname{sign}(2\eta-1)$。</p>
+<div class="key"><h5>超額風險的換算（comparison theorem）</h5><dl>
+<dt>定義</dt><dd>若 $|\eta-\frac12|^s\le c^s[\varphi(0)-H_\varphi(\eta)]$ 對所有 $\eta$ 成立，則 $R(f)-R^*\le2c\,[R_\varphi(f)-R^*_\varphi]^{1/s}$。</dd>
+<dt>推導</dt><dd>起點是 0–1 超額風險的引理：$R(f)-R^*=\mathbb E\bigl[|2\eta-1|\,\mathbf 1_{\hat f\ne f^*}\bigr]$，在 $x$ 處判反的代價正是 $|\eta-(1-\eta)|$。判反的地方，凸性保證 $L_\varphi(\eta,f(x))\ge\varphi(0)$，至少付出 $\varphi(0)-H_\varphi(\eta)$ 的超額替身風險。把兩者用假設的不等式連起來，再用 Jensen 把 $s$ 次方移出期望。</dd>
+<dt>影響</dt><dd>hinge 是 $(s,c)=(1,\frac12)$，線性換算；exponential 與 logistic 是 $(2,\frac1{\sqrt2})$，要開根號。替身超額風險趨近 0，錯誤率就趨近 Bayes。</dd>
+<dt>數值例</dt><dd>替身超額風險 $0.08$：hinge 保證 0–1 超額風險 $\le0.08$，logistic 保證 $\le\sqrt2\cdot\sqrt{0.08}=0.4$。</dd>
+<dt>前提</dt><dd>這是最壞情況上界，不代表 logistic 實際上比較差。logistic 換來平滑和機率輸出。</dd></dl></div>
+<div class="eg"><b>例題　錯一個點有多貴</b><ol>
+<li>三個等機率的位置，$\eta=0.95,0.55,0.1$。$f^*$ 為 $+,+,-$，$R^*=\frac13(0.05+0.45+0.1)=0.2$。</li>
+<li>模型甲判錯第二個位置：超額風險 $\frac13|2(0.55)-1|=\frac{0.1}3\approx0.033$。</li>
+<li>模型乙判錯第一個位置：$\frac13|2(0.95)-1|=0.3$。</li>
+<li>兩者都只錯一個位置，代價差 9 倍。在本來就模稜兩可的地方猜錯，幾乎沒有損失。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>hinge 在 $u=1$ 不可微，但校準要求的是在 $u=0$ 可微且斜率為負，hinge 在 0 的斜率是 $-1$，符合。另外 logistic 用 $\log_2$ 才會在 $u=0$ 等於 1、壓在 0–1 loss 之上；用自然對數時 $\varphi(0)=0.693$，要除以 $\log2$ 才是上界。</p></div>
+<h4>練習</h4>
+<details><summary>想輸出「違約機率」，該用 hinge 還是 logistic？</summary><div>logistic。hinge 的理論最小點只有 $\pm1$，不含機率大小。</div></details>
+<details><summary>平方替身 $\varphi(u)=(1-u)^2$ 滿足 $\varphi'(0)\lt0$ 嗎？它有什麼缺點？</summary><div>$\varphi'(0)=-2\lt0$，方向正確。但它對 $u\gt1$ 的點（判對且很有信心）也懲罰，而且不是不增函數。</div></details>
+</section>
+
+<section class="u" id="u33"><h3>3.3　支持向量機：從最寬的街道到核</h3>
+<p>選定 hinge loss 加上 $\ell_2$ 正則化，得到的就是支持向量機（support vector machine, SVM）。不過它原本不是這樣想出來的，而是從幾何出發：能分開兩類的線有無限多條，選哪條？直覺是選離兩邊都最遠的，等於在兩類之間開一條最寬的街。這個幾何想法用上一講的 KKT 推下去，會自動冒出「只有少數點重要」和「只需要內積」兩個結論，後者直接接上核方法。</p>
+<div class="key"><h5>幾何邊界（geometric margin）與 hard-margin SVM</h5><dl>
+<dt>定義</dt><dd>$\rho_f(x,y)=\dfrac{y(w\cdot x+b)}{\lVert w\rVert}$，是帶正負號的距離，判對為正。整個樣本的 margin 是最小的那個。Hard-margin SVM：$\min_{w,b}\frac12\lVert w\rVert^2$ s.t. $y_i(w\cdot x_i+b)\ge1$。</dd>
+<dt>推導</dt><dd>要最大化 $\min_i\rho_f(x_i,y_i)$。$(w,b)$ 同乘正數不改變平面，所以可以規定最近的點剛好 $y_i(w\cdot x_i+b)=1$，此時 margin 就是 $1/\lVert w\rVert$。最大化 $1/\lVert w\rVert$ 等於最小化 $\frac12\lVert w\rVert^2$，變成凸 QP。</dd>
+<dt>影響</dt><dd>$w$ 唯一。資料點移動不超過 $\rho$ 仍判對，所以有抗擾動能力。整條街寬 $2/\lVert w\rVert$。</dd>
+<dt>數值例</dt><dd>見下方例題，$\rho=\sqrt2$。</dd>
+<dt>失效</dt><dd>資料線性不可分時沒有可行解；只要一個標錯的點，就可能把街道擠得很窄或完全無解。</dd></dl></div>
+<h4>推導：KKT 告訴我們只有邊緣上的點重要</h4>
+<p>Lagrangian $\mathcal L=\frac12\lVert w\rVert^2-\sum_i\alpha_i\bigl(y_i(w\cdot x_i+b)-1\bigr)$，$\alpha_i\ge0$。平穩條件：</p>
+$$\nabla_w\mathcal L=0\Rightarrow w=\sum_i\alpha_iy_ix_i,\qquad\partial_b\mathcal L=0\Rightarrow\sum_i\alpha_iy_i=0$$
+<p>互補鬆弛說 $\alpha_i=0$ 或 $y_i(w\cdot x_i+b)=1$。所以只有剛好在街邊的點能有 $\alpha_i\gt0$，它們叫支持向量（support vectors），其他點搬走也不影響答案。代回得到對偶問題：</p>
+$$\max_\alpha\sum_i\alpha_i-\frac12\sum_{i,j}\alpha_i\alpha_jy_iy_j\,\langle x_i,x_j\rangle\quad\text{s.t. }\alpha_i\ge0,\ \sum_i\alpha_iy_i=0$$
+<p>資料只以內積 $\langle x_i,x_j\rangle$ 出現，換成 $K(x_i,x_j)$ 就是 kernel SVM，預測 $\hat f(x)=\operatorname{sign}\bigl(\sum_i\alpha_iy_iK(x_i,x)+b\bigr)$。這再次是表示定理，但更稀疏，因為多數 $\alpha_i=0$。</p>
+<div class="key"><h5>Soft-margin SVM</h5><dl>
+<dt>定義</dt><dd>$\min\frac12\lVert w\rVert^2+C\sum_i\xi_i$ s.t. $y_i(w\cdot x_i+b)\ge1-\xi_i$，$\xi_i\ge0$。$\xi_i$ 是鬆弛變數：0 表示守規矩，$0\lt\xi_i\lt1$ 表示走進街道但仍判對，$\xi_i\gt1$ 表示判錯。</dd>
+<dt>推導</dt><dd>固定 $(w,b)$，最省的 $\xi_i$ 是 $\max\{0,1-y_if(x_i)\}$，恰好是 hinge loss。代回並除以 $mC$，目標變成 $\frac1m\sum_i\text{hinge}+\lambda\lVert w\rVert^2$，$\lambda=\frac1{2mC}$。所以 SVM 就是 hinge loss 的正則化 ERM。對偶多出 $\alpha_i+\mu_i=C$，等於把 $\alpha_i$ 限制在 $[0,C]$。</dd>
+<dt>影響</dt><dd>$C$ 大：不容忍錯誤，街道窄，變異高；$C$ 小：街道寬，偏差高。$C$ 和 $\lambda$ 方向相反。</dd>
+<dt>數值例</dt><dd>$m=100$、$C=1$：$\lambda=1/200=0.005$。某點 $y f(x)=0.4$，則 $\xi=0.6$，在街道內但判對。</dd>
+<dt>失效</dt><dd>$C$ 與核寬 $\sigma$ 都要用 CV 調，兩者互相影響。特徵沒標準化時 margin 沒有意義。訓練核 SVM 約 $O(m^2)$ 到 $O(m^3)$，大資料跑不動。</dd></dl></div>
+<figure class="fig" id="f-svm"><b>Soft-margin 與核 SVM</b>
+<div class="btns"><button id="svm-l" aria-pressed="false">線性核</button><button id="svm-g" aria-pressed="true">高斯核</button><button id="svm-n">換一組資料</button></div>
+<label class="rng"><span>$C$（對數）</span><input type="range" id="svm-c" min="-20" max="30" value="0"><output id="svm-co"></output></label>
+<label class="rng"><span>核寬 $\sigma$</span><input type="range" id="svm-s" min="5" max="150" value="50"><output id="svm-so"></output></label>
+<svg role="img" aria-label="SVM 決策區域、邊界與支持向量"></svg><p class="read" id="svm-r"></p>
+<figcaption>粗線是 $f=0$，細線是 $f=\pm1$，外圈標出支持向量。真實邊界是圓形，線性核無論怎麼調 $C$ 都切不好（近似誤差）；高斯核 $\sigma$ 太小時每個點各圍一圈（估計誤差）。</figcaption></figure>
+<p>支持向量少還有理論意義。若一個點不是支持向量，拿掉它不改變解，因此留一法一定判對它。由此可得 $\mathbb E_{S\sim\mathcal D^m}[R(f_S)]\le\mathbb E_{S\sim\mathcal D^{m+1}}\bigl[\frac{N_{SV}(S)}{m+1}\bigr]$：平均而言，錯誤率不超過支持向量的比例，而且和維度無關。背後的引理是：留一法誤差的期望，等於用 $m-1$ 筆訓練的真實風險。</p>
+<h4>換成 logistic loss 會怎樣</h4>
+<p>資料可分時，用沒有正則化的 logistic loss，風險下確界是 0 但永遠達不到：把 $w$ 放大，每個點的損失都再小一點，於是 $\lVert w\rVert\to\infty$。講義證明 GD 仍然有效：$\hat R_S(w^{(t)})\le\hat R_S(u)+\frac{\lVert w^{(0)}-u\rVert^2}{2\gamma t}$ 對任何 $u$ 成立，取 $u=(\log t)v$（$v$ 是一個分開資料的方向），右邊約為 $(\log t)^2/t\to0$，所以有限步後就能把訓練點全部分對。教訓是：最小值不存在，不等於最佳化沒有用。</p>
+<div class="eg"><b>例題　兩個點的 hard-margin SVM</b><p>$x_1=(2,2),y_1=+1$；$x_2=(0,0),y_2=-1$。</p><ol>
+<li>$\sum\alpha_iy_i=0\Rightarrow\alpha_1=\alpha_2=\alpha$，$w=\alpha(2,2)$。</li>
+<li>對偶目標 $2\alpha-\frac12\alpha^2\lVert(2,2)\rVert^2=2\alpha-4\alpha^2$，最大在 $\alpha=\frac14$。</li>
+<li>$w=(\frac12,\frac12)$。由 $x_2$：$-(0+b)=1\Rightarrow b=-1$。</li>
+<li>檢查 $x_1$：$\frac12\cdot2+\frac12\cdot2-1=1$，正確。邊界是 $x_1+x_2=2$，兩點連線的中垂線。</li>
+<li>$\rho=1/\lVert w\rVert=\sqrt2$，也等於 $1/\sqrt{\sum\alpha_i}=1/\sqrt{1/2}=\sqrt2$，吻合。</li>
+<li>再加 $x_3=(3,3),y=+1$：$y_3f(x_3)=2\gt1$，不是支持向量，解不變。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>soft-margin 的支持向量有兩種：剛好在街邊的（$0\lt\alpha_i\lt C$ 時必有 $\xi_i=0$），和違規的（$\xi_i\gt0$ 時必有 $\alpha_i=C$）。算 $b$ 要用第一種。另外 $w$ 唯一，但 $\alpha$ 不一定唯一，所以「支持向量集合」可能有多種寫法。</p></div>
+<h4>練習</h4>
+<details><summary>$C\to\infty$ 時 soft-margin 變成什麼？訓練資料不可分時呢？</summary><div>可分時趨近 hard-margin。不可分時仍有解，但全力壓低 $\sum\xi_i$，幾乎不管街道寬度，容易過擬合。</div></details>
+<details><summary>刪掉一個 $\alpha_i=0$ 的點再訓練，預測會變嗎？</summary><div>不會。剩下的乘子仍滿足 KKT，而 $w$ 唯一。</div></details>
+<details><summary>SVR（support vector regression）和 SVM 差在哪？</summary><div>把 hinge 換成 $\varepsilon$-insensitive loss $\max\{0,|\hat y-y|-\varepsilon\}$。分類是在兩類之間撐開空街，迴歸是用一條寬 $2\varepsilon$ 的管子包住資料，管內不罰。仍是凸 QP。</div></details>
+</section>
+
+<section class="u" id="u34"><h3>3.4　決策樹</h3>
+<p>SVM 用一條邊界（或特徵空間裡的一條）切整個世界。決策樹（decision tree）走另一條路：連續問簡單的是非題，例如「年齡小於 40 嗎」，把空間切成一塊塊矩形，每塊給一個答案。好處是好解釋、不用標準化、天生能處理多類別；代價是很容易長過頭。所以重點有兩個：每一刀切在哪，以及什麼時候停或怎麼剪。</p>
+<div class="key"><h5>節點不純度（node impurity）</h5><dl>
+<dt>定義</dt><dd>$p_l$ 是節點中第 $l$ 類的比例。誤分類率 $1-\max_lp_l$；熵 $-\sum_lp_l\log_2p_l$；Gini 指數 $1-\sum_lp_l^2$。分裂增益 $\Delta I=I(\mathfrak n)-\frac{|\mathfrak n_+|}{|\mathfrak n|}I(\mathfrak n_+)-\frac{|\mathfrak n_-|}{|\mathfrak n|}I(\mathfrak n_-)$。</dd>
+<dt>推導</dt><dd>Gini 的來源：隨機抽一個樣本，再依節點比例隨機猜它的類別，猜錯的機率是 $\sum_lp_l(1-p_l)=1-\sum_lp_l^2$。$\Delta I\ge0$ 是因為三者都是凹函數，而父節點的比例是子節點的加權平均，由 Jensen 不等式得到。</dd>
+<dt>影響</dt><dd>熵與 Gini 嚴格凹，只要兩個子節點比例不同，增益就大於 0。誤分類率由直線段組成，常常給出 0 增益，看不出進步，所以實務上不用它來長樹。</dd>
+<dt>數值例</dt><dd>見下方例題。</dd>
+<dt>失效</dt><dd>貪婪演算法只看下一步。XOR 型資料第一刀的增益是 0，樹會誤以為不值得切。找全域最佳樹是 NP-hard。</dd></dl></div>
+<figure class="fig" id="f-tree"><b>樹的深度與決策區域</b>
+<label class="rng"><span>最大深度</span><input type="range" id="tree-d" min="1" max="12" value="2"><output id="tree-o"></output></label>
+<svg role="img" aria-label="決策樹的矩形決策區域與誤差曲線"></svg><p class="read" id="tree-r"></p>
+<figcaption>250 筆資料，10% 標籤雜訊，虛線是 Bayes 邊界。深度增加，訓練誤差一路降到 0，測試誤差先降後升。邊界永遠是水平與垂直的，斜線只能用階梯逼近。</figcaption></figure>
+<h4>怎麼停：預先限制與事後剪枝</h4>
+<p>第一種做法是邊長邊停：限制深度、葉子最少樣本數，和提早停止是同一個想法。缺點是短視，可能在好分裂出現前就停了。第二種是先長到底再剪（grow-then-prune）。把節點 $\mathfrak n$ 底下的子樹收成一片葉子，訓練誤差會增加，除以省下的葉子數就是每片葉子的代價：</p>
+$$r(T,\mathfrak n)=\frac{|\mathfrak n|I(\mathfrak n)-\operatorname{err}(T_{\mathfrak n})}{\#\text{leaves}(T_{\mathfrak n})-1}$$
+<p>每次剪掉 $r$ 最小的（最弱連結，weakest link），直到只剩樹根。定理保證：對任何 $\lambda\ge0$，最小化 $\operatorname{err}(T')+\lambda\,\#\text{leaves}(T')$ 的最小子樹，一定出現在這個剪枝序列裡。所以只要剪一輪，再用 CV 從序列裡挑，等於試過所有 $\lambda$。這又是「損失加懲罰」，只是複雜度換成葉子數。</p>
+<p>泛化保證來自可數假說類的加權 union bound：給每個 $f$ 權重 $\omega_f$、總和不超過 1，則 $|R(f)-\hat R_S(f)|\le M\sqrt{\frac{\log(1/\omega_f)+\log(2/\delta)}{2m}}$。用編碼長度當權重（越短的描述權重越大），對 $\{0,1\}^d$ 上有 $N_T$ 個節點的樹得到 $R(T)\le\hat R_S(T)+\sqrt{\frac{(N_T+1)\log_2(d+3)+\log(2/\delta)}{2m}}$。節點越多，保證越弱，這是最小描述長度（minimum description length）的精神。</p>
+<div class="eg"><b>例題　算一次分裂增益</b><p>節點有 10 筆：6 正 4 負。候選分裂得到左 $(5+,1-)$、右 $(1+,3-)$。</p><ol>
+<li>父節點：Gini $=1-0.36-0.16=0.48$；熵 $\approx0.971$；誤分類 $0.4$。</li>
+<li>左（6 筆）：Gini $=1-\frac{25}{36}-\frac1{36}\approx0.278$，熵 $\approx0.650$，誤分類 $\frac16$。</li>
+<li>右（4 筆）：Gini $=1-\frac1{16}-\frac9{16}=0.375$，熵 $\approx0.811$，誤分類 $\frac14$。</li>
+<li>增益：Gini $0.48-(0.6\cdot0.278+0.4\cdot0.375)\approx0.163$；熵 $0.971-0.715\approx0.256$；誤分類 $0.4-0.2=0.2$。</li>
+<li>誤分類率的盲點：$(400,400)$ 分成甲 $(300,100),(100,300)$ 或乙 $(200,400),(200,0)$，誤分類率都是 $0.25$；Gini 給甲 $0.375$、乙 $0.333$，看得出乙分出了一個純節點。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>增益要用子節點的樣本比例加權，直接平均兩個子節點是最常見的計算錯誤。概念題則常問樹需不需要標準化：不需要，因為 $x_j\lt a$ 只看順序，單調轉換不改變可能的切法。</p></div>
+<h4>練習</h4>
+<details><summary>迴歸樹的葉子預測什麼？不純度是什麼？</summary><div>葉子預測該區目標值的平均，不純度是變異數。因此長樹就是在分段常數函數上做貪婪的最小平方。分類樹用 Gini，等價於對 one-hot 標籤做迴歸樹。</div></details>
+<details><summary>節點甲收起來誤差增加 3、省 3 片葉子；節點乙增加 2、省 1 片。先剪誰？</summary><div>甲的 $r=1$，乙的 $r=2$，先剪甲。乙的總誤差增加較少，但每片葉子的代價比較高。</div></details>
+</section>
+
+<section class="u" id="u35"><h3>3.5　集成：bagging、隨機森林與 boosting</h3>
+<p>單棵樹長深了變異高，剪短了偏差高，兩頭不討好。集成（ensemble）的想法是別只靠一棵。變異高就種很多棵深樹取平均，讓各自的亂跳互相抵消，這是 bagging 和隨機森林；偏差高就用很多棵淺樹接力，每棵專門修正前面的錯，這是 boosting。兩者都叫集成，治的卻是相反的病。</p>
+<div class="key"><h5>Bagging 與隨機森林（random forest）</h5><dl>
+<dt>定義</dt><dd>Bagging（bootstrap aggregating）：從 $S$ 有放回地抽 $m$ 筆，訓練一棵樹，重複 $B$ 次，多數決。隨機森林再加一條：每次分裂只看隨機挑的約 $\sqrt d$ 個特徵。</dd>
+<dt>推導</dt><dd><span class="x">補充</span> $B$ 棵樹各有變異 $\sigma^2$、兩兩相關 $\rho$，平均後變異 $=\frac1{B^2}\bigl(B\sigma^2+B(B-1)\rho\sigma^2\bigr)=\rho\sigma^2+\frac{1-\rho}B\sigma^2$。加樹只能消掉第二項；第一項要靠降低 $\rho$，所以才要隨機挑特徵。</dd>
+<dt>影響</dt><dd>壓變異，偏差大致不變，所以用長到底的深樹。$B$ 增加不會造成過擬合，只會趨於穩定。每棵樹沒抽到的資料（out-of-bag, OOB）可免費當驗證集。</dd>
+<dt>數值例</dt><dd>$\sigma^2=1,\rho=0.3,B=100$：$0.3+0.007=0.307$。把 $\rho$ 降到 $0.1$：$0.109$。一筆資料沒被抽到的機率 $(1-\frac1m)^m\to e^{-1}\approx36.8\%$。</dd>
+<dt>失效</dt><dd>基礎模型偏差高（例如樹樁）時，平均救不了。模型本來就穩定（例如線性迴歸）時，bagging 幾乎沒幫助。</dd></dl></div>
+<div class="key"><h5>AdaBoost</h5><dl>
+<dt>定義</dt><dd>權重從 $D_1(i)=\frac1m$ 開始。每輪選加權錯誤率 $\varepsilon_t$ 最小的 $h_t$，設 $\alpha_t=\frac12\log\frac{1-\varepsilon_t}{\varepsilon_t}$，更新 $D_{t+1}(i)=\frac1{Z_t}D_t(i)e^{-\alpha_ty_ih_t(x_i)}$，$Z_t=2\sqrt{\varepsilon_t(1-\varepsilon_t)}$。輸出 $\operatorname{sign}\bigl(\sum_t\alpha_th_t\bigr)$。</dd>
+<dt>推導</dt><dd>它是指數損失 $F(\alpha)=\frac1m\sum_ie^{-y_if(x_i)}$ 的貪婪座標下降。沿 $h_t$ 走 $\eta$，損失乘上 $(1-\varepsilon_t)e^{-\eta}+\varepsilon_te^\eta$，微分為 0 得 $\eta=\frac12\log\frac{1-\varepsilon_t}{\varepsilon_t}$，代回剛好是 $Z_t$。每輪損失乘一個 $Z_t\lt1$，因此
+$$\hat R_S(\hat f)\le\prod_tZ_t\le\exp\Bigl(-2\sum_t(\tfrac12-\varepsilon_t)^2\Bigr)$$
+最後一步用 $Z_t^2=1-4(\frac12-\varepsilon_t)^2\le e^{-4(\frac12-\varepsilon_t)^2}$。</dd>
+<dt>影響</dt><dd>只要每個弱學習器比亂猜好 $\gamma$，訓練誤差就以 $e^{-2\gamma^2T}$ 下降。更強的是，弱 PAC 可學與 PAC 可學等價。訓練誤差到 0 之後，$\ell_1$ margin 還會繼續變大，有助解釋為什麼測試誤差常繼續下降。</dd>
+<dt>數值例</dt><dd>見下方例題與互動圖。</dd>
+<dt>失效</dt><dd>$\varepsilon_t\ge\frac12$ 時沒有進步；基礎模型太強（$\varepsilon_t=0$）時 $\alpha_t=\infty$，集成退化成一棵樹。標籤雜訊多時，指數損失會把權重堆在標錯的點上。</dd></dl></div>
+<figure class="fig" id="f-ada"><b>AdaBoost 逐輪播放</b>
+<div class="btns"><button class="go" id="ada-n">下一輪</button><button id="ada-p">上一輪</button><button id="ada-10">跳到第 30 輪</button><button id="ada-0">重來</button></div>
+<svg role="img" aria-label="AdaBoost 資料權重與決策區域"></svg><p class="read" id="ada-r"></p>
+<figcaption>點越大表示目前權重越高，粗線是這一輪的樹樁，底色是到目前為止的加權投票結果。每輪之後，上一輪判錯的點總權重剛好變成一半，所以同一根樹樁不會連續被選中。</figcaption></figure>
+<div class="key"><h5>梯度提升（gradient boosting）</h5><dl>
+<dt>定義</dt><dd>第 $t$ 輪：算虛擬殘差（pseudo-residual）$g_i=-\frac{\partial\ell(\hat y,y_i)}{\partial\hat y}\big|_{\hat y=f_{t-1}(x_i)}$；用迴歸樹 $h_t$ 擬合 $(x_i,g_i)$；線搜尋步長 $\gamma_t$；更新 $f_t=f_{t-1}+\nu\gamma_th_t$，$\nu\in(0,1]$ 是縮減因子（shrinkage）。</dd>
+<dt>推導</dt><dd>把 $f$ 在 $m$ 個訓練點上的值看成一個向量，$g$ 就是負梯度。直接沿 $g$ 走只會改變訓練點，所以用一棵樹去近似它，才能推廣到新點。這是函數空間裡的梯度下降。</dd>
+<dt>影響</dt><dd>任何可微凸損失都能用，AdaBoost 是指數損失的對應版本。調節旋鈕是輪數（提早停止）、樹深與 $\nu$。實務上最有名的版本 XGBoost 見 <a href="#u35x">3.5+</a>。</dd>
+<dt>數值例</dt><dd>平方損失 $\frac12(\hat y-y)^2$ 時 $g_i=y_i-f_{t-1}(x_i)$，就是殘差。$y=10$、目前預測 $7$，下一棵樹的目標就是 $3$；$\nu=0.1$ 時補上約 $0.3$。</dd>
+<dt>失效</dt><dd>輪數太多會過擬合，和隨機森林不同。$\nu$ 小比較穩，但需要更多輪。只能依序訓練。</dd></dl></div>
+<table class="stack"><thead><tr><th>比較</th><th>隨機森林（bagging 系）</th><th>Boosting</th></tr></thead><tbody>
+<tr><td>主要降低</td><td>變異</td><td>偏差</td></tr><tr><td>訓練順序</td><td>獨立，可平行</td><td>依序，不可平行</td></tr><tr><td>每棵樹看到</td><td>bootstrap 樣本</td><td>全部資料，重新加權</td></tr><tr><td>樹的深度</td><td>深，長到底</td><td>淺，深度約 3 到 8</td></tr><tr><td>合併方式</td><td>等權多數決</td><td>加權和 $\sum_t\alpha_th_t$</td></tr><tr><td>加更多樹</td><td>趨於穩定</td><td>可能過擬合，要提早停止</td></tr></tbody></table>
+<p>為什麼 boosting 要用淺樹？深度決定能表示多少特徵交互作用。深度 1 的樹樁（stump）每個只看一個特徵，加起來是 $\sum_jf_j(x_j)$，沒有交互作用，因此不管用幾個都表示不了 $\operatorname{sign}(x_1x_2)$（XOR）。證明只要一行：要求兩個正值相加為正、兩個負值相加為負，但兩組相加都等於 $f_1(1)+f_1(-1)+f_2(1)+f_2(-1)$，矛盾。深度 $k$ 則能表示到 $k$ 階交互作用。</p>
+<div class="eg"><b>例題　手算 AdaBoost 一輪</b><ol>
+<li>$m=10$，權重各 $0.1$。第一個樹樁錯 3 點，$\varepsilon_1=0.3$。</li>
+<li>$\alpha_1=\frac12\ln\frac{0.7}{0.3}\approx0.424$。</li>
+<li>$Z_1=2\sqrt{0.3\cdot0.7}\approx0.917$。</li>
+<li>判對的點：$0.1e^{-0.424}/0.917\approx0.0714$；判錯的點：$0.1e^{0.424}/0.917\approx0.1667$。</li>
+<li>檢查：$7\times0.0714=0.5$、$3\times0.1667=0.5$，對錯各佔一半。</li>
+<li>若每輪 $\varepsilon_t\le0.4$（$\gamma=0.1$），要讓訓練誤差界低於 $0.01$：$e^{-0.02T}\le0.01$，$T\ge231$ 輪。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>「隨機森林的樹愈多愈容易過擬合」是錯的，那是 boosting 的特性。另外 $\alpha_t$ 有 $\frac12$，少了它，換算出來的權重不會對半分，可以用這點檢查計算。</p></div>
+<h4>練習</h4>
+<details><summary>模型訓練誤差 25%、驗證誤差 26%，該用 bagging 還是 boosting？</summary><div>偏差主導（兩者都高且接近），選 boosting。bagging 只降變異，幫助不大。</div></details>
+<details><summary>$\varepsilon_t=0.5$ 與 $\varepsilon_t=0.7$ 時 $\alpha_t$ 各是多少？</summary><div>$0.5$ 時 $\alpha_t=0$，等於丟掉。$0.7$ 時 $\alpha_t\approx-0.424$，代表反過來用；若基礎集合對取負號封閉，就會直接選 $-h$，此時 $\varepsilon=0.3$。</div></details>
+<details><summary>隨機森林為什麼每次分裂只看部分特徵？</summary><div>若有一個很強的特徵，每棵樹第一刀都會用它，樹就彼此相似（$\rho$ 大），平均後變異降不下來。限制特徵可以去相關。</div></details>
+</section>
+
+<section class="u" id="u35x"><h3>3.5+　XGBoost：把 boosting 做到極致</h3>
+<p><span class="x">補充</span> 老師的講義停在梯度提升，但實務上表格資料最常出場的是它的工程強化版 XGBoost（extreme gradient boosting）。用白話說，一般的梯度提升像蒙著眼下山，只用腳感覺哪邊是下坡（梯度）；XGBoost 還會感覺地面有多彎（Hessian），所以能直接算出該跨多大一步。它同時把「葉子不能太多、葉子的值不能太大」寫進目標函數，讓每一刀值不值得切有一條明確的公式。你會發現它其實是 L02 的 ridge、二階 Taylor 展開，加上 L03 的決策樹，三樣拼在一起。</p>
+<div class="key"><h5>XGBoost 的正則化目標</h5><dl>
+<dt>定義</dt><dd>第 $t$ 輪要加入一棵樹 $f_t$，它有 $T$ 片葉子，第 $j$ 片輸出 $w_j$：
+$$\text{Obj}^{(t)}=\sum_{i=1}^m\ell\bigl(\hat y_i^{(t-1)}+f_t(x_i),\,y_i\bigr)+\gamma T+\tfrac12\lambda\sum_{j=1}^Tw_j^2$$
+$\gamma$ 是每多一片葉子的固定費用，$\lambda$ 是葉子輸出的 $\ell_2$ 懲罰。注意這裡的 $\gamma$ 不是學習率，學習率另外叫 $\eta$。</dd>
+<dt>推導</dt><dd>對損失做<a href="#m3">二階 Taylor 展開</a>，令 $g_i=\partial\ell/\partial\hat y$、$h_i=\partial^2\ell/\partial\hat y^2$，都在 $\hat y_i^{(t-1)}$ 取值。落在同一片葉子的資料共用一個 $w_j$，令 $G_j=\sum g_i$、$H_j=\sum h_i$，目標變成每片葉子各自一條拋物線 $G_jw_j+\frac12(H_j+\lambda)w_j^2+\gamma$。微分為 0 得
+$$w_j^*=-\frac{G_j}{H_j+\lambda},\qquad\text{Obj}^*=-\frac12\sum_j\frac{G_j^2}{H_j+\lambda}+\gamma T$$
+一片葉子切成左右兩片，目標下降的量就是分裂增益：
+$$\text{Gain}=\frac12\Bigl[\frac{G_L^2}{H_L+\lambda}+\frac{G_R^2}{H_R+\lambda}-\frac{(G_L+G_R)^2}{H_L+H_R+\lambda}\Bigr]-\gamma$$</dd>
+<dt>影響</dt><dd>增益為負就不值得切，$\gamma$ 等於自動剪枝的門檻，和 <a href="#u34">3.4 剪枝定理</a>裡每片葉子收 $\lambda$ 是同一個想法。$\lambda$ 讓資料少的葉子（$H_j$ 小）輸出縮得更多，和 <a href="#u22">ridge</a> 壓抑不可靠方向的道理相同。</dd>
+<dt>數值例</dt><dd>損失 $\frac12(\hat y-y)^2$ 時 $g=\hat y-y$、$h=1$。某葉有 2 筆，$G=7,H=2$：$\lambda=0$ 給 $w=-3.5$（就是殘差平均），$\lambda=1$ 給 $w=-\frac73\approx-2.33$。</dd>
+<dt>前提</dt><dd>損失要二階可微，而且 $h_i\ge0$。絕對損失的 $h=0$，不能直接套，需要特別處理。二階展開只是近似，所以仍要乘學習率 $\eta$ 小步走。</dd></dl></div>
+<h4>和一般梯度提升差在哪</h4>
+<p>一般梯度提升用負梯度當目標，拿最小平方去長樹，再另外找步長；XGBoost 讓長樹的標準、葉子的值、正則化全部來自同一個目標函數。對平方損失而言 $h=1$，兩者差別主要在正則化；對 logistic loss，$g=p-y$、$h=p(1-p)$，已經很有把握的樣本 $h$ 接近 0，權重自然變輕。換個說法，梯度提升是函數空間的梯度下降，XGBoost 則接近牛頓法（Newton's method）。</p>
+<figure class="fig" id="f-xgb"><b>分裂增益計算器：$\lambda$ 和 $\gamma$ 怎麼決定要不要切</b>
+<label class="rng"><span>切點位置</span><input type="range" id="xgb-s" min="1" max="11" value="6"><output id="xgb-so"></output></label>
+<label class="rng"><span>葉值懲罰 $\lambda$</span><input type="range" id="xgb-l" min="0" max="100" value="10"><output id="xgb-lo"></output></label>
+<label class="rng"><span>葉子費用 $\gamma$</span><input type="range" id="xgb-g" min="0" max="500" value="20"><output id="xgb-go"></output></label>
+<svg role="img" aria-label="左：資料與這棵樹的預測；右：每個切點的分裂增益"></svg><p class="read" id="xgb-r"></p>
+<figcaption>12 筆資料，目前預測都是平均值（虛線），損失為 $\frac12(\hat y-y)^2$。紅線是切完之後的新預測。把 $\lambda$ 拉大，紅線被拉回虛線；把 $\gamma$ 拉大，所有長條一起下沉，全部掉到 0 以下時這片葉子就不再分裂。</figcaption></figure>
+<h4>它為什麼快、為什麼穩</h4>
+<p>公式之外，XGBoost 流行的另一半原因是工程。以下幾項各自解決一個瓶頸：前兩項加快找切點，第三項處理缺值，最後一項降低過擬合。</p>
+<ul>
+<li>直方圖切點（histogram）：把連續特徵分成固定數量的桶，只在桶的邊界找切點，不必檢查每一個值。目前版本預設的 <code>tree_method=auto</code> 就等同 <code>hist</code>。</li>
+<li>同一棵樹內部平行：樹和樹之間仍然必須依序，但找切點時各特徵可以同時算。所以「boosting 完全不能平行」要說得更精確：是樹之間不能。</li>
+<li>缺值的預設方向（sparsity-aware split）：每個分裂都學一個方向，缺值一律往那邊走，不必先補值。</li>
+<li>抽樣與縮減：列抽樣 <code>subsample</code>、欄抽樣 <code>colsample_bytree</code> 借自隨機森林，用來降低樹之間的相關；$\eta$ 則是 3.5 節的縮減因子。</li></ul>
+<table class="stack"><thead><tr><th>參數</th><th>對應的量</th><th>預設</th><th>過擬合時往哪調</th></tr></thead><tbody>
+<tr><td><code>eta</code></td><td>學習率 $\eta$</td><td>0.3</td><td>調小，並增加輪數</td></tr>
+<tr><td><code>max_depth</code></td><td>樹深，交互作用階數</td><td>6</td><td>調小</td></tr>
+<tr><td><code>min_child_weight</code></td><td>子節點的 $H$ 至少要多少</td><td>1</td><td>調大</td></tr>
+<tr><td><code>gamma</code></td><td>葉子費用 $\gamma$</td><td>0</td><td>調大</td></tr>
+<tr><td><code>lambda</code></td><td>葉值 $\ell_2$ 懲罰</td><td>1</td><td>調大</td></tr>
+<tr><td><code>alpha</code></td><td>葉值 $\ell_1$ 懲罰</td><td>0</td><td>調大</td></tr></tbody></table>
+<h4>同門師兄弟：LightGBM 與 CatBoost</h4>
+<p>三者都是正則化的梯度提升樹，準確率通常接近，差別主要在樹怎麼長、類別特徵怎麼處理。LightGBM 每次只切全樹中增益最大的葉子，速度快，但小資料容易長得太深而過擬合。CatBoost 同一層都用同一個切分條件，長出對稱的樹，並用「只看排在前面的資料」來編碼類別與計算殘差，避免 <a href="#u15">1.5 節講的洩漏</a>。</p>
+<table class="stack"><thead><tr><th>比較</th><th>XGBoost</th><th>LightGBM</th><th>CatBoost</th></tr></thead><tbody>
+<tr><td>樹的長法（預設）</td><td>逐層（depth-wise）</td><td>逐葉（leaf-wise）</td><td>對稱樹</td></tr>
+<tr><td>招牌技術</td><td>二階目標與正則化</td><td>GOSS 保留大梯度樣本；EFB 合併互斥特徵</td><td>ordered boosting</td></tr>
+<tr><td>適合</td><td>通用基準</td><td>資料量很大</td><td>類別特徵很多</td></tr>
+<tr><td>主要要調</td><td><code>max_depth</code></td><td><code>num_leaves</code></td><td><code>depth</code></td></tr></tbody></table>
+<div class="eg"><b>例題　手算一次 XGBoost 分裂</b><p>四筆資料依 $x$ 排序，$y=(1,2,8,9)$，目前預測都是 $5$，損失 $\frac12(\hat y-y)^2$，$\lambda=1$、$\gamma=2$。</p><ol>
+<li>$g=\hat y-y=(4,3,-3,-4)$，$h=(1,1,1,1)$。</li>
+<li>切在第 2、3 筆之間：$G_L=7,H_L=2$；$G_R=-7,H_R=2$；合計 $G=0,H=4$。</li>
+<li>$\text{Gain}=\frac12\bigl[\frac{49}3+\frac{49}3-\frac05\bigr]-2=16.33-2=14.33\gt0$，值得切。</li>
+<li>葉值 $w_L=-\frac73\approx-2.33$、$w_R=+2.33$。取 $\eta=0.3$，新預測為 $5\mp0.7$，也就是 $4.3$ 與 $5.7$。</li>
+<li>對照切在第 1、2 筆之間：$\frac12\bigl[\frac{16}2+\frac{16}4-0\bigr]-2=4$，明顯較差，所以選中間。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>套件和公式差一個 $\frac12$：XGBoost 程式回報的 gain 沒有乘 $\frac12$，而且直接拿它和參數 <code>gamma</code> 比。上面例題用套件跑會看到 gain 為 $32.67$，不是 $16.33$；選哪一刀不受影響，但設定 <code>gamma</code> 時要記得。考試手算依公式即可。</p><p>三個容易混的 $\gamma$：3.5 節梯度提升的 $\gamma_t$ 是線搜尋步長，L02 的 $\gamma$ 是學習率，XGBoost 的 $\gamma$ 是每片葉子的費用。另外增加輪數仍會過擬合，正則化只是延後它，所以還是要用驗證集做提早停止。樹模型也不會外插：輸入超出訓練範圍時，預測就停在最邊緣那片葉子的值。</p></div>
+<h4>練習</h4>
+<details><summary>$\lambda\to\infty$ 時，葉值和增益各趨近什麼？</summary><div>$w^*\to0$，增益趨近 $-\gamma\le0$，樹不會再分裂，模型停在上一輪的預測。</div></details>
+<details><summary>logistic loss 下，某葉 4 筆目前 $p=0.5$，標籤為 $1,1,1,0$，$\lambda=1$，葉值是多少？</summary><div>$g=p-y$ 為 $-0.5,-0.5,-0.5,0.5$，$G=-1$；$h=p(1-p)=0.25$，$H=1$。$w^*=-\frac{-1}{1+1}=0.5$，把這片葉子的分數往正類推。</div></details>
+<details><summary>資料全是表格、10 萬筆、有缺值與類別欄位。隨機森林、XGBoost、神經網路先試哪個？</summary><div>先試梯度提升樹（XGBoost 或同類），表格資料上通常很強，缺值可直接處理。隨機森林幾乎不用調參，適合當基準線。神經網路的優勢主要在影像、文字這類原始訊號。</div></details>
+</section>
+
+<section class="u" id="u36"><h3>3.6　多類別分類</h3>
+<p>到這裡都只分兩類。類別變成 $K$ 個時，最自然的想法是讓模型輸出 $K$ 個分數，選最高的。但怎麼訓練這些分數，有會失敗的直覺做法（最小平方），也有正確的做法（softmax）。如果手上只有二元分類器，也可以拆成很多個二元問題再組合，OVA、OVO、ECOC 就是三種拆法。</p>
+<div class="key"><h5>遮蔽現象（masking）</h5><dl>
+<dt>定義</dt><dd>用線性最小平方擬合 one-hot 標籤，$\min\frac1m\sum_i\lVert f(x_i)-e_{y_i}\rVert^2$，再取 $\arg\max$。某些類別的分數線永遠被別人壓住，從不被預測。</dd>
+<dt>推導</dt><dd>人、狗、蜘蛛的腳數 $x=2,4,8$，各一筆，$\bar x=\frac{14}3$。每條迴歸線都通過 $(\bar x,\frac13)$，斜率 $\frac{\sum(x_i-\bar x)(\mathbf 1_{y_i=y}-\frac13)}{\sum(x_i-\bar x)^2}$，分母 $\frac{56}3$，得 $-\frac17,-\frac1{28},\frac5{28}$。三條線交於一點，斜率居中的「狗」在交點左右兩邊都輸。</dd>
+<dt>影響</dt><dd>問題不在資料，而在用直線擬合 0/1 目標：中間類別的 one-hot 形狀是「低高低」，直線擬合不出來。</dd>
+<dt>數值例</dt><dd>$x=4$：人 $\frac13+\frac23\cdot\frac17\approx0.429$，狗 $\frac13+\frac23\cdot\frac1{28}\approx0.357$，蜘蛛 $\approx0.214$。真的是狗，卻判成人。</dd>
+<dt>前提</dt><dd>$K\ge3$ 才會發生。樹沒有這個問題，因為它是分段常數。</dd></dl></div>
+<figure class="fig" id="f-mask"><b>同一組資料：最小平方與 softmax</b>
+<div class="btns"><button id="mask-l" aria-pressed="true">最小平方分數</button><button id="mask-s" aria-pressed="false">Softmax 機率</button></div>
+<label class="rng"><span>腳數 $x$</span><input type="range" id="mask-x" min="0" max="100" value="40"><output id="mask-o"></output></label>
+<svg role="img" aria-label="三類別的分數或機率曲線"></svg><p class="read" id="mask-r"></p>
+<figcaption>Softmax 模式用的是 $f(x)=(-(x-3),\,0,\,x-6)$，取自講義。下方色帶是預測類別，最小平方時狗那一段不存在。</figcaption></figure>
+<div class="key"><h5>Softmax 與交叉熵損失（cross-entropy loss）</h5><dl>
+<dt>定義</dt><dd>$p(x)_y=\dfrac{e^{f(x,y)}}{\sum_{y'}e^{f(x,y')}}$，把任意實數分數變成總和為 1 的機率。損失 $\ell(f(x),y)=-\log p(x)_y$。</dd>
+<dt>推導</dt><dd>$\ell=-f_y+\log\sum_{y'}e^{f_{y'}}$，對 $f_k$ 微分得 $-\mathbf 1_{k=y}+p_k$，所以 $\nabla_f\ell=p-e_y$，預測減答案。校準：條件風險 $-\sum_y\eta_y\log p_y=H(\eta)+D_{\mathrm{KL}}(\eta\Vert p)$，由 <a href="#m6">KL 非負</a>，最小點正是 $p=\eta$。</dd>
+<dt>影響</dt><dd>凸、平滑、有機率意義，而且最小點是真實類別機率。$K=2$ 時退化為 logistic loss。多類別的 margin 是 $\rho=f(x,y)-\max_{y'\ne y}f(x,y')$，負的就是判錯。</dd>
+<dt>數值例</dt><dd>分數 $(2,1,0)$：$p\approx(0.665,0.245,0.090)$。答案是第一類：損失 $\approx0.408$，梯度 $(-0.335,0.245,0.090)$，總和為 0。</dd>
+<dt>前提</dt><dd>所有分數同加常數，機率不變，所以參數不唯一。資料可分且無正則化時，權重會跑向無限大。</dd></dl></div>
+<h4>把多類拆成二元問題</h4>
+<p>OVA（one-versus-all）替每一類訓練一個「是我還是別人」的分類器，共 $K$ 個，選分數最高的。OVO（one-versus-one）替每一對類別訓練一個，共 $\binom K2$ 個，用循環賽多數決。ECOC（error-correcting output codes）是一般化：給每個類別一串 $\pm1$ 的碼，每一欄是一個二元問題，預測時找最近的碼。三者的取捨如下。</p>
+<table class="stack"><thead><tr><th>比較</th><th>OVA</th><th>OVO</th><th>ECOC</th></tr></thead><tbody>
+<tr><td>分類器個數</td><td>$K$</td><td>$K(K-1)/2$</td><td>$q$，自己設計</td></tr>
+<tr><td>每個用的資料</td><td>全部 $m$ 筆</td><td>約 $2m/K$ 筆</td><td>全部</td></tr>
+<tr><td>訓練成本（單一成本 $m^\kappa$）</td><td>$O(Km^\kappa)$</td><td>$O\bigl(K^2(m/K)^\kappa\bigr)$</td><td>$O(qm^\kappa)$</td></tr>
+<tr><td>主要缺點</td><td>各分類器分數不可比；正負不平衡</td><td>個數多，每個樣本少</td><td>碼要設計</td></tr>
+<tr><td>什麼時候選</td><td>實務預設</td><td>核 SVM，因為 $\kappa\ge2$ 時較快</td><td>想要容錯</td></tr></tbody></table>
+<p>OVO 有一個乾淨的保證：每對的條件錯誤率不超過 $r$，則整體錯誤率不超過 $(K-1)r$。理由是真正的類別只要贏下自己的 $K-1$ 場，別人最多贏 $K-2$ 場，一定奪冠；對這 $K-1$ 場做 union bound 即得。ECOC 的保證是：碼之間的最小 Hamming 距離為 $\Delta$ 時，最多可以容忍 $\lfloor(\Delta-1)/2\rfloor$ 個二元分類器出錯。</p>
+<p>也可以不拆，直接一次解完。多類別 SVM 要求正確類別的分數比其他每一類都高出 $1-\xi_i$，是一個大 QP，原則上最正統但較貴。天生支援多類別的方法則包括 k-NN、決策樹、隨機森林、用 softmax loss 的梯度提升，以及之後的神經網路。</p>
+<div class="eg"><b>例題　成本與容錯計算</b><ol>
+<li>$K=10,m=10000$，核 SVM 取 $\kappa=3$。OVA：$10\times(10^4)^3=10^{13}$。</li>
+<li>OVO：45 個，每個 $2000$ 筆：$45\times(2\times10^3)^3=3.6\times10^{11}$，約快 28 倍。</li>
+<li>OVA 的碼矩陣任兩列差兩個位置，$\Delta=2$，可容錯 $\lfloor1/2\rfloor=0$。所以 OVA 沒有糾錯能力。</li>
+<li>設計碼 $\Delta=5$ 時可容忍 2 個分類器出錯。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>「OVO 分類器比較多，所以訓練一定比較慢」是錯的，對超線性成本的方法（如核 SVM）反而比較快；對線性成本（$\kappa=1$），兩者同量級。另外 mono-label 是每筆恰好一類，multi-label 是一筆可以有多個標籤，softmax 用在前者。</p></div>
+<h4>練習</h4>
+<details><summary>softmax 對分數 $(3,3,3)$ 給什麼機率？對 $(1003,1003,1003)$ 呢？</summary><div>都是 $(\frac13,\frac13,\frac13)$，因為同加常數不影響。直接算 $e^{1003}$ 會溢位，實作時要先減去最大值。</div></details>
+<details><summary>$K=5$、每對錯誤率 $r=0.02$，OVO 的整體錯誤率上界？</summary><div>$(5-1)\times0.02=0.08$。</div></details>
+<details><summary>交叉熵梯度 $p-e_y$ 和平方損失的梯度差在哪？</summary><div>$\frac12\lVert f-e_y\rVert^2$ 的梯度是 $f-e_y$，形狀相同，只是把原始分數 $f$ 換成機率 $p$。所以判對且很有信心時梯度趨近 0，不會像平方損失那樣懲罰過高的分數。</div></details>
+</section>
+</section>

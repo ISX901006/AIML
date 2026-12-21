@@ -1,0 +1,5 @@
+scikit-learn==1.10.0
+xgboost==3.5.0
+statsmodels==0.15.0
+numpy==2.5.3
+scipy==1.18.1

@@ -1,0 +1,6 @@
+{
+  "name": "aiml-review",
+  "private": true,
+  "scripts": { "check": "node scripts/check.js" },
+  "devDependencies": { "katex": "0.16.9" }
+}

@@ -1,0 +1,144 @@
+
+<section class="lec" id="EX" data-nav="講義外補充">
+<h2>講義外補充：同範圍的熱門主題</h2>
+<div class="lead"><p>這一章全部不在老師的講義裡，考試優先順序低，時間不夠可以整章跳過。挑選標準是：和 L01–L03 直接相連、面試和實務常被問到，而且補上之後能讓原本的內容更完整。順序是先補最基本的 logistic 迴歸與生成式分類器，再談不平衡資料與機率校準、Adam 這類最佳化器、調參與模型解釋，最後是近年最有名的 double descent。XGBoost 放在 <a href="#u35x">3.5+</a>，緊接著 boosting。</p></div>
+
+<section class="u" id="x1"><h3>補充 1　Logistic 迴歸、Naive Bayes 與 LDA</h3>
+<p>講義把 logistic loss 當成 0–1 loss 的替身，卻沒有把 logistic 迴歸（logistic regression）當成一個完整模型來講。它是分類最常用的基準線，softmax 迴歸只有兩類時就是它。同一個問題還有另一條路：不直接學 $\mathbb P(y\mid x)$，先學每一類的資料長什麼樣，再用 Bayes 定理反推。前者像只學「怎麼分辨貓和狗」，後者像先學會「畫貓」和「畫狗」。</p>
+<div class="key"><h5>Logistic 迴歸</h5><dl>
+<dt>定義</dt><dd>$\mathbb P(y=1\mid x)=\sigma(w\cdot x+b)$，$\sigma(z)=\frac1{1+e^{-z}}$ 是 sigmoid 函數，把任何實數壓到 $(0,1)$。等價寫法是對數勝算（log-odds）為線性：$\log\frac p{1-p}=w\cdot x+b$。</dd>
+<dt>推導</dt><dd>用 <a href="#m6">MLE</a>，標籤是 0/1，負對數概似為 $-\sum_i[y_i\log p_i+(1-y_i)\log(1-p_i)]$。因為 $\sigma'=\sigma(1-\sigma)$，微分後大量抵消，得 $\nabla_w=\sum_i(p_i-y_i)x_i$，Hessian $\sum_ip_i(1-p_i)x_ix_i^\top\succeq0$，所以是凸的。</dd>
+<dt>影響</dt><dd>沒有閉式解，用 GD 或牛頓法。$x_j$ 每增加 1，勝算乘上 $e^{w_j}$，因此好解釋。決策邊界是線性的。</dd>
+<dt>數值例</dt><dd>$w=1,b=-2,x=3$：$p=\sigma(1)\approx0.731$。若 $y=1$，梯度 $(0.731-1)\cdot3\approx-0.807$，應把 $w$ 調大。勝算比 $e^1\approx2.72$。</dd>
+<dt>失效</dt><dd>資料線性可分時 $\lVert w\rVert\to\infty$（<a href="#u33">3.3 節</a>講過），要加正則化。邊界彎曲時要加特徵或換模型。</dd></dl></div>
+<div class="key"><h5>Naive Bayes 與 LDA（生成式分類器）</h5><dl>
+<dt>定義</dt><dd>先估先驗 $\pi_k=\mathbb P(y=k)$ 與類別條件分布 $p(x\mid y=k)$，再用 $\mathbb P(y=k\mid x)\propto\pi_k\,p(x\mid y=k)$。Naive Bayes 假設給定類別後各特徵獨立；線性判別分析（linear discriminant analysis, LDA）假設各類是高斯分布 $\mathcal N(\mu_k,\Sigma)$，共用同一個 $\Sigma$。</dd>
+<dt>推導</dt><dd>LDA 的對數勝算中，$-\frac12x^\top\Sigma^{-1}x$ 兩類相同而抵消，只剩一次項：$\log\frac{\mathbb P(1\mid x)}{\mathbb P(0\mid x)}=(\mu_1-\mu_0)^\top\Sigma^{-1}x+\text{常數}$，所以邊界是線性。各類 $\Sigma_k$ 不同時二次項留下來，變成 QDA。</dd>
+<dt>影響</dt><dd>LDA 和 logistic 迴歸的函數形式一樣，估法不同。假設成立時生成式用較少資料就夠；假設錯誤時 logistic 較穩。</dd>
+<dt>數值例</dt><dd>垃圾信先驗 $0.4$。「免費」出現率：垃圾 $0.5$、正常 $0.05$；「會議」：$0.1$、$0.4$。兩字都出現時分數為 $0.4\cdot0.5\cdot0.1=0.02$ 與 $0.6\cdot0.05\cdot0.4=0.012$，$\mathbb P(\text{垃圾})=\frac{0.02}{0.032}=0.625$。</dd>
+<dt>失效</dt><dd>獨立假設通常不成立，機率會過度自信，但排序常常還可以。某字從未出現會使整個乘積變 0，要用 Laplace 平滑（每個計數加 1）。</dd></dl></div>
+<table class="stack"><thead><tr><th>比較</th><th>判別式（discriminative）</th><th>生成式（generative）</th></tr></thead><tbody><tr><td>學什麼</td><td>$\mathbb P(y\mid x)$ 或直接學邊界</td><td>$p(x\mid y)$ 與 $\mathbb P(y)$</td></tr><tr><td>例子</td><td>logistic 迴歸、SVM、樹</td><td>Naive Bayes、LDA</td></tr><tr><td>能不能產生新資料</td><td>不能</td><td>能</td></tr><tr><td>資料少時</td><td>較吃資料</td><td>假設對時較省資料</td></tr></tbody></table>
+<div class="eg"><b>例題　logistic 迴歸走一步梯度下降</b><ol>
+<li>兩筆資料 $(x,y)=(1,1),(-1,0)$，從 $w=0,b=0$ 開始，兩筆都是 $p=0.5$。</li>
+<li>$\nabla_w=(0.5-1)(1)+(0.5-0)(-1)=-1$，$\nabla_b=-0.5+0.5=0$。</li>
+<li>學習率 $1$：$w=1,b=0$。新機率 $\sigma(1)\approx0.731$ 與 $\sigma(-1)\approx0.269$，兩筆都判對。</li>
+<li>損失從 $2\ln2\approx1.386$ 降到 $-2\ln0.731\approx0.627$。這組資料可分，繼續跑 $w$ 會無止境變大。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>名字有「迴歸」但它是分類模型。另外係數大小受特徵尺度影響，沒標準化就比較 $w_j$ 判斷重要性是錯的；特徵相關時，單一係數的正負號也可能不可靠。</p></div>
+<h4>練習</h4>
+<details><summary>logistic 迴歸為什麼不用平方損失？</summary><div>$(\sigma(z)-y)^2$ 對 $w$ 不是凸的，而且錯得離譜時 $\sigma'$ 接近 0，梯度反而消失。交叉熵的梯度是 $p-y$，錯越多推越大力。</div></details>
+<details><summary>LDA 與 PCA 都能降維，差在哪？</summary><div>PCA 不看標籤，找變異最大的方向；LDA 看標籤，找讓類別分得最開的方向。</div></details>
+</section>
+
+<section class="u" id="x2"><h3>補充 2　不平衡資料、PR 曲線與機率校準</h3>
+<p>3.1 節說 accuracy 在不平衡資料會騙人，也看到改變正例比例時 ROC 不動、precision 卻大變。這裡接著回答兩個實務問題：正例只有 1% 時該看什麼、該怎麼訓練；以及模型說「70% 機率」時，到底是不是真的十次中七次。</p>
+<div class="key"><h5>PR 曲線與 average precision</h5><dl>
+<dt>定義</dt><dd>橫軸 recall、縱軸 precision，讓門檻掃過所有值畫出的曲線。曲線下面積常用 average precision（AP）計算。</dd>
+<dt>推導</dt><dd>令正例比例 $\pi$，由 Bayes 定理 $\text{Precision}=\dfrac{\pi\,\text{TPR}}{\pi\,\text{TPR}+(1-\pi)\,\text{FPR}}$。$\pi$ 很小時，$(1-\pi)\text{FPR}$ 即使 FPR 不大也會壓過分子。</dd>
+<dt>影響</dt><dd>隨機分類器的 PR 基準線是 $\pi$，不是 0.5。負例極多時，PR 曲線比 ROC 更能反映「抓出來的東西有多少是真的」。</dd>
+<dt>數值例</dt><dd>$\pi=0.01$、TPR $=0.9$、FPR $=0.05$：precision $=\frac{0.009}{0.009+0.0495}\approx0.154$。ROC 上看起來很漂亮，實際上六到七個警報只有一個是真的。</dd>
+<dt>前提</dt><dd>$\pi$ 不同的資料集之間，AP 不能直接比較。</dd></dl></div>
+<figure class="fig" id="f-pr"><b>同一個模型，正例越少，PR 曲線越難看</b>
+<label class="rng"><span>正例比例 $\pi$</span><input type="range" id="pr-p" min="-30" max="-3" value="-20"><output id="pr-po"></output></label>
+<label class="rng"><span>分離程度</span><input type="range" id="pr-d" min="0" max="40" value="22"><output id="pr-do"></output></label>
+<svg role="img" aria-label="ROC 曲線與 PR 曲線並排"></svg><p class="read" id="pr-r"></p>
+<figcaption>兩類分數為常態分布，和 3.1 節的互動圖相同。只動 $\pi$：左邊 ROC 完全不變，右邊 PR 往下掉。虛線是亂猜的基準線。</figcaption></figure>
+<h4>怎麼訓練：三種常見做法</h4>
+<p>三種做法本質上都在做同一件事：移動決策門檻。類別加權（class weight）給正例損失乘上 $w$，相當於把 $\eta$ 換成 $\frac{w\eta}{w\eta+1-\eta}$，再用 0.5 切，等價於用原本的 $\eta$ 切在 $\frac1{1+w}$，這正是 <a href="#u12">1.2 節</a>成本敏感的門檻。下採樣（undersampling）丟掉部分負例，訓練快但浪費資料。上採樣把正例複製，SMOTE 則在正例與其鄰居之間內插出新點，高維時效果不穩。所以最簡單的做法往往是：正常訓練、得到好的機率，再依成本調門檻。</p>
+<div class="key"><h5>機率校準（calibration）</h5><dl>
+<dt>定義</dt><dd>模型校準良好，是指所有被預測為 $p$ 的樣本中，真正為正的比例就是 $p$：$\mathbb P(y=1\mid\hat p(x)=p)=p$。這和 <a href="#u32">3.2 節</a>「替身校準」同名但不同義，那裡只要求正負號對。</dd>
+<dt>推導</dt><dd>溫度縮放（temperature scaling）：在驗證集上找一個 $T\gt0$，用 $\operatorname{softmax}(z/T)$ 代替 $\operatorname{softmax}(z)$，使交叉熵最小。除以正數不改變大小順序，所以預測類別與準確率不變。Platt scaling 則對 SVM 分數再擬合一個 logistic 迴歸 $\sigma(As+B)$。</dd>
+<dt>影響</dt><dd>要拿機率去算期望成本、或和其他系統合併時，校準比準確率更重要。評估用可靠度圖，或 Brier score $\frac1m\sum(\hat p_i-y_i)^2$。</dd>
+<dt>數值例</dt><dd>分數 $(2,1,0)$：$T=1$ 給 $(0.665,0.245,0.090)$，$T=2$ 給 $(0.506,0.307,0.186)$，較不武斷，但第一類仍最高。</dd>
+<dt>失效</dt><dd>要用沒參與訓練的資料校準。資料分布改變後，校準就會失效。AUC 高不代表校準好。</dd></dl></div>
+<div class="eg"><b>例題　下採樣之後怎麼把機率還原</b><ol>
+<li>負例只保留 $\beta=0.1$，模型在這份資料上給某樣本 $p_s=0.5$。</li>
+<li>下採樣把勝算放大 $1/\beta$ 倍：$\frac{p_s}{1-p_s}=\frac1\beta\cdot\frac p{1-p}$。</li>
+<li>解回 $p=\dfrac{\beta p_s}{\beta p_s+1-p_s}=\dfrac{0.05}{0.05+0.5}\approx0.091$。</li>
+<li>所以直接把 $0.5$ 當成真實機率，會高估五倍以上。類別加權也有同樣的副作用。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>先做 SMOTE 或上採樣再切交叉驗證，同一筆正例的複製品會同時出現在訓練與驗證折，造成嚴重洩漏。重抽樣只能在每一折的訓練部分做，驗證與測試要保持原本的比例。</p></div>
+<h4>練習</h4>
+<details><summary>詐欺率 0.1%，A 模型 AUC 0.95、AP 0.10；B 模型 AUC 0.94、AP 0.35。選哪個？</summary><div>若目的是把警報交給人工查，選 B。AP 較高表示在相同召回率下警報比較準。AUC 差距主要來自大量容易的負例。</div></details>
+<details><summary>溫度縮放會改變 accuracy 嗎？會改變交叉熵嗎？</summary><div>accuracy 不變，因為最大的分數仍是最大。交叉熵會變，而且在驗證集上只會變好或持平（$T=1$ 也是候選）。</div></details>
+</section>
+
+<section class="u" id="x3"><h3>補充 3　Momentum、RMSProp 與 Adam</h3>
+<p>講義在 2.5 節只用一句話帶過 momentum 和 Adam，說留到神經網路那章。它們要解決的問題其實就是 2.4 節的狹長山谷：同一個學習率，對陡的方向太大、對平的方向太小。momentum 的對策是累積慣性，像保齡球滾下山，左右晃動互相抵消；RMSProp 的對策是替每個座標換上不同大小的鞋。Adam 兩個都做。</p>
+<div class="key"><h5>Momentum 與 Adam</h5><dl>
+<dt>定義</dt><dd>Momentum：$v_t=\beta v_{t-1}+g_t$，$\theta_t=\theta_{t-1}-\gamma v_t$。Adam（adaptive moment estimation）：$m_t=\beta_1m_{t-1}+(1-\beta_1)g_t$，$s_t=\beta_2s_{t-1}+(1-\beta_2)g_t^2$，修正後 $\hat m_t=\frac{m_t}{1-\beta_1^t}$、$\hat s_t=\frac{s_t}{1-\beta_2^t}$，更新 $\theta_t=\theta_{t-1}-\gamma\frac{\hat m_t}{\sqrt{\hat s_t}+\epsilon}$。平方與除法都逐座標進行，常用 $\beta_1=0.9,\beta_2=0.999$。</dd>
+<dt>推導</dt><dd>為什麼要修正：從 $m_0=0$ 展開，$m_t=(1-\beta_1)\sum_{k=1}^t\beta_1^{t-k}g_k$。若梯度期望固定為 $\mathbb E[g]$，則 $\mathbb E[m_t]=(1-\beta_1^t)\mathbb E[g]$，開頭偏小，除以 $1-\beta_1^t$ 就無偏。Momentum 在固定梯度下累積到 $\frac g{1-\beta}$，等於把學習率放大 $\frac1{1-\beta}$ 倍。</dd>
+<dt>影響</dt><dd>Adam 每一步的大小約為 $\gamma$，和梯度的尺度無關，所以學習率好調，是深度學習的常見預設。</dd>
+<dt>數值例</dt><dd>第一步 $g=4$：$m_1=0.4$、$\hat m_1=4$；$s_1=0.016$、$\hat s_1=16$，更新量 $\gamma\cdot4/4=\gamma$。若 $g=0.004$，更新量幾乎仍是 $\gamma$。</dd>
+<dt>失效</dt><dd>Adam 固定學習率時會在最小值附近抖動，所以要搭配學習率遞減；存在凸問題的反例使它不收斂（AMSGrad 為此提出）。有些視覺任務上，調好的 SGD 加 momentum 泛化更好。</dd></dl></div>
+<figure class="fig" id="f-opt"><b>三種最佳化器走同一個山谷</b>
+<label class="rng"><span>條件數 $\kappa$</span><input type="range" id="opt-k" min="1" max="60" value="30"><output id="opt-ko"></output></label>
+<label class="rng"><span>慣性 $\beta$</span><input type="range" id="opt-b" min="0" max="97" value="80"><output id="opt-bo"></output></label>
+<label class="rng"><span>步數 $t$</span><input type="range" id="opt-t" min="1" max="100" value="60"><output id="opt-to"></output></label>
+<svg role="img" aria-label="GD、momentum 與 Adam 的軌跡與誤差"></svg><p class="read" id="opt-r"></p>
+<figcaption>目標同 2.4 節 $f=\frac12(\theta_1^2+\kappa\theta_2^2)$。GD 與 momentum 都用 $\gamma=1/\kappa$，Adam 用固定 $\gamma=0.5$。$\beta=0$ 時 momentum 就是 GD；$\beta$ 太大則會衝過頭、來回擺盪。Adam 前期不受 $\kappa$ 影響，後期因固定步長而不再精確下降。</figcaption></figure>
+<h4>AdamW：$\ell_2$ 懲罰不等於 weight decay</h4>
+<p>對 SGD，加懲罰 $\lambda\lVert\theta\rVert^2$ 的更新是 $\theta\leftarrow(1-2\gamma\lambda)\theta-\gamma g$，每步先縮一點，所以也叫權重衰減（weight decay）。對 Adam 就不同了：懲罰的梯度 $2\lambda\theta$ 會跟著被 $\sqrt{\hat s_t}$ 除，梯度大的參數反而被罰得輕。AdamW 把縮小這一步拿出來單獨做，所有參數縮同樣比例，這是目前訓練大型模型的常見選擇。</p>
+<div class="eg"><b>例題　Momentum 手算三步</b><ol>
+<li>一維 $f=\frac12\theta^2$，$g=\theta$，$\theta_0=1$，$\gamma=0.1$，$\beta=0.9$，$v_0=0$。</li>
+<li>第一步：$v=1$，$\theta=0.9$。第二步：$v=0.9+0.9=1.8$，$\theta=0.72$。第三步：$v=1.62+0.72=2.34$，$\theta=0.486$。</li>
+<li>一般 GD 三步是 $0.9^3=0.729$。慣性讓它走得更快，但之後會衝過 0 再擺回來。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>「Adam 一定比 SGD 好」沒有根據，它主要是好調。另外 momentum（heavy ball）和 <a href="#u24">Nesterov</a> 不同：前者在目前位置算梯度，後者先滑一步再算，後者才有講義那個 $\sqrt\kappa$ 的一般強凸保證。</p></div>
+<h4>練習</h4>
+<details><summary>沒有偏差修正時，Adam 第一步的更新量是多少（$\beta_1=0.9,\beta_2=0.999$）？</summary><div>$m_1=0.1g$、$\sqrt{s_1}=\sqrt{0.001}|g|\approx0.0316|g|$，比值約 $3.16$，也就是大小約 $3.16\gamma$，比預期大三倍。</div></details>
+<details><summary>哪些情況 Adam 特別有利？</summary><div>各參數的梯度尺度差很多，例如稀疏特徵、詞嵌入、Transformer。各方向曲率接近時，優勢不大。</div></details>
+</section>
+
+<section class="u" id="x4"><h3>補充 4　調參、stacking 與模型解釋</h3>
+<p>1.5 節說用交叉驗證選超參數，但沒說候選值怎麼挑；3.5 節講了兩種集成，還有第三種 stacking；樹和集成很準，但老闆會問「為什麼」。這三件事理論不深，卻是專案裡最花時間的部分。</p>
+<div class="key"><h5>隨機搜尋與 Bayesian optimization</h5><dl>
+<dt>定義</dt><dd>格點搜尋（grid search）試所有組合；隨機搜尋（random search）從範圍裡隨機抽 $n$ 組；Bayesian optimization 先用已試過的結果建一個便宜的預測模型，再挑「可能很好或很不確定」的下一組。</dd>
+<dt>推導</dt><dd>隨機抽 $n$ 組，至少一組落在最好的前 5% 的機率是 $1-0.95^n$，和參數有幾個無關。</dd>
+<dt>影響</dt><dd>通常只有一兩個參數真的重要。$9$ 次預算下，$3\times3$ 格點每個參數只試 3 個值，隨機搜尋則試到 9 個不同值。</dd>
+<dt>數值例</dt><dd>$n=60$：$1-0.95^{60}\approx0.954$。</dd>
+<dt>前提</dt><dd>搜尋範圍要對。學習率、$\lambda$、$C$ 這類要在對數尺度上抽。試越多組，驗證誤差的最小值越樂觀，所以仍要保留測試集。</dd></dl></div>
+<h4>第三種集成：stacking</h4>
+<p>Bagging 與 boosting 組合的是同一種模型，stacking 組合不同種類的模型：先訓練隨機森林、XGBoost、logistic 迴歸等基礎模型，再把它們的預測當成特徵，訓練一個簡單的第二層模型決定怎麼加權。關鍵是第二層只能看折外預測（out-of-fold）：每筆資料的預測，必須來自沒看過它的那一折模型。否則第二層會學到「誰最會背答案」，這又是一次資料洩漏。模型之間錯得越不一樣，收益越大，和隨機森林要降低 $\rho$ 是同一個道理。</p>
+<div class="key"><h5>SHAP 值（Shapley additive explanations）</h5><dl>
+<dt>定義</dt><dd>特徵 $j$ 的貢獻 $\phi_j=\sum_{A\subseteq N\setminus\{j\}}\frac{|A|!\,(d-|A|-1)!}{d!}\bigl[v(A\cup\{j\})-v(A)\bigr]$。$N$ 是全部 $d$ 個特徵，$v(A)$ 是只知道 $A$ 中特徵時的平均預測。</dd>
+<dt>推導</dt><dd>想像特徵排隊進場，每人的貢獻是進場時預測的變化。不同順序結果不同，就把 $d!$ 種順序全部平均；$j$ 前面恰好是 $A$ 的順序有 $|A|!(d-|A|-1)!$ 種，就是公式的權重。任一順序的變化加起來都是 $v(N)-v(\emptyset)$，所以 $\sum_j\phi_j=$ 這筆預測減去平均預測。</dd>
+<dt>影響</dt><dd>能解釋單一筆預測，也能把 $|\phi_j|$ 平均當成整體重要性。樹模型有專用的快速算法。</dd>
+<dt>數值例</dt><dd>$v(\emptyset)=10$、$v(1)=14$、$v(2)=12$、$v(12)=20$：$\phi_1=\frac12[(14-10)+(20-12)]=6$，$\phi_2=\frac12[(12-10)+(20-14)]=4$，合計 $10=20-10$。</dd>
+<dt>失效</dt><dd>解釋的是模型，不是真實世界的因果。特徵高度相關時，貢獻怎麼分配會依 $v$ 的定義而變。</dd></dl></div>
+<table class="stack"><thead><tr><th>重要性指標</th><th>怎麼算</th><th>主要缺點</th></tr></thead><tbody><tr><td>不純度重要性</td><td>該特徵帶來的 $\Delta I$ 總和</td><td>偏袒取值很多的特徵；在訓練資料上算</td></tr><tr><td>排列重要性（permutation）</td><td>打亂該欄後，驗證誤差增加多少</td><td>相關特徵會互相掩護，看起來都不重要</td></tr><tr><td>SHAP</td><td>所有進場順序的平均貢獻</td><td>計算量大；相關特徵的分配不唯一</td></tr></tbody></table>
+<div class="eg"><b>例題　調一個 XGBoost 的合理順序</b><ol>
+<li>先固定 $\eta=0.1$，用提早停止決定輪數，得到基準線。</li>
+<li>隨機搜尋影響最大的結構參數：<code>max_depth</code> 取 3 到 8，<code>min_child_weight</code> 取 1 到 20。</li>
+<li>再搜尋 <code>subsample</code>、<code>colsample_bytree</code>（0.6 到 1）與對數尺度的 <code>lambda</code>。</li>
+<li>最後把 $\eta$ 降到 $0.03$ 左右，重新用提早停止找輪數。</li>
+<li>5 折、60 組要訓練 $300$ 個模型，全部完成後才碰一次測試集。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>提早停止用的驗證集，也算參與了選擇，不能再拿來報告最終成績。看到某特徵 SHAP 很大，也不能說「改變它就會改變結果」，那是因果問題。</p></div>
+<h4>練習</h4>
+<details><summary>要以 95% 機率抽到前 1% 的參數組合，隨機搜尋要幾組？</summary><div>$1-0.99^n\ge0.95$，$n\ge\frac{\ln0.05}{\ln0.99}\approx298.1$，取 $299$ 組。</div></details>
+<details><summary>加入一個隨機產生的流水號特徵，不純度重要性可能很高，為什麼？排列重要性呢？</summary><div>流水號取值極多，深樹能靠它切出純節點，訓練資料上的 $\Delta I$ 就高。在驗證集上打亂它，誤差幾乎不變，所以排列重要性接近 0。</div></details>
+</section>
+
+<section class="u" id="x5"><h3>補充 5　Double descent：參數比資料多，為什麼還能泛化</h3>
+<p>1.3 節的 U 形曲線說模型太複雜就會過擬合，但現代神經網路的參數遠多於資料，訓練誤差為 0，測試卻很好。把複雜度軸繼續往右拉，會看到誤差先升到一個尖峰，然後再次下降，這叫 double descent（雙重下降）。它沒有推翻講義，反而可以用 1.7 節的 OLS 精確算出來：講義算到 $m\approx d$ 時風險爆炸，這裡只是走到爆炸點的另一邊。</p>
+<div class="key"><h5>最小範數內插（ridgeless regression）的風險</h5><dl>
+<dt>定義</dt><dd>$\rho=d/m$ 是參數與資料的比例。$d\gt m$ 時有無限多個 $\theta$ 讓訓練誤差為 0，取範數最小的 $\theta^\dagger=X^\dagger y$，也就是 $\lambda\to0$ 的 ridge，或從 0 出發的梯度下降會到達的解。</dd>
+<dt>推導</dt><dd>設 $x\sim\mathcal N(0,I)$，$\lVert\theta_*\rVert^2=r^2$，雜訊變異 $\sigma^2$，$m,d\to\infty$ 且比例固定。$\rho\lt1$ 時由 1.7 節 $\frac{\sigma^2d}{m-d-1}\to\sigma^2\frac\rho{1-\rho}$。$\rho\gt1$ 時，解只看得到 $\theta_*$ 投影在 $m$ 維列空間的部分，平均丟掉 $1-\frac1\rho$ 的能量，成為偏差；把 $m$ 與 $d$ 的角色互換，得到變異：
+$$\text{超額風險}\to\begin{cases}\sigma^2\dfrac{\rho}{1-\rho},&\rho\lt1\\[2ex]r^2\Bigl(1-\dfrac1\rho\Bigr)+\dfrac{\sigma^2}{\rho-1},&\rho\gt1\end{cases}$$</dd>
+<dt>影響</dt><dd>尖峰在 $\rho=1$：解剛好只有一個，被迫穿過所有雜訊，係數極大。越過之後，可選的解變多，最小範數解反而平緩，變異下降。範數才是真正的複雜度，不是參數個數，這和 <a href="#u22">2.2 節</a>那個沒有 $d$ 的界一致。</dd>
+<dt>數值例</dt><dd>$r^2=5,\sigma^2=1$：$\rho=0.5$ 為 $1$；$\rho=0.9$ 為 $9$；$\rho=2$ 為 $2.5+1=3.5$。</dd>
+<dt>前提</dt><dd>在這個最單純的模型裡，第二個谷底不一定比第一個低。要讓越大越好，通常需要大模型同時帶來更小的近似誤差。適當的 ridge 可以把尖峰幾乎抹平。</dd></dl></div>
+<figure class="fig" id="f-dd"><b>走過內插門檻</b>
+<label class="rng"><span>$\rho=d/m$</span><input type="range" id="dd-r" min="-20" max="20" value="6"><output id="dd-ro"></output></label>
+<label class="rng"><span>訊號 $r^2$</span><input type="range" id="dd-s" min="1" max="20" value="5"><output id="dd-so"></output></label>
+<label class="rng"><span>雜訊 $\sigma^2$</span><input type="range" id="dd-n" min="1" max="30" value="10"><output id="dd-no"></output></label>
+<svg role="img" aria-label="超額風險隨參數比例變化，在 1 處有尖峰"></svg><p class="read" id="dd-t"></p>
+<figcaption>上式的漸近公式，橫軸為對數刻度。左半是課本的古典區，右半訓練誤差恆為 0。水平虛線是「全部預測 0」的風險 $r^2$，雜訊大時，右半的曲線會高於它，內插就不划算。</figcaption></figure>
+<div class="eg"><b>例題　訊號多強時，右側才有谷底</b><ol>
+<li>右半邊對 $\rho$ 微分：$\frac{r^2}{\rho^2}-\frac{\sigma^2}{(\rho-1)^2}=0$，得 $\frac{\rho-1}\rho=\frac\sigma r$。</li>
+<li>所以谷底在 $\rho^*=\frac r{r-\sigma}$，只有 $r\gt\sigma$（訊號大於雜訊）才存在。</li>
+<li>$r^2=4,\sigma^2=1$：$\rho^*=\frac2{2-1}=2$，風險 $4\cdot\frac12+1=3$，低於 $r^2=4$。</li>
+<li>左側 $\rho=0.5$ 的風險是 $1$，仍然更低。這就是前提裡說的「第二谷底不一定更好」。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>不能說「double descent 證明 bias–variance 錯了」。分解式仍然精確成立，錯的是「變異一定隨參數個數上升」這個直覺。考試若問 U 形曲線，仍依講義的古典版本作答。</p></div>
+<h4>練習</h4>
+<details><summary>在 $\rho$ 略小於 1 時多加一點資料，測試誤差一定下降嗎？略大於 1 時呢？</summary><div>略小於 1 時加資料，$\rho$ 變小、遠離尖峰，風險下降。略大於 1 時加資料，$\rho$ 往 1 靠近，風險反而上升，這叫 sample-wise double descent。補救是加 ridge。</div></details>
+<details><summary>$d\gt m$ 時，從 $\theta=0$ 開始的 GD 為什麼會到最小範數解？</summary><div>梯度 $\frac2mX^\top(X\theta-y)$ 永遠在 $X$ 的列空間裡，所以 $\theta^{(t)}$ 從不離開列空間；而內插解中落在列空間的只有 $X^\dagger y$，也就是範數最小的那一個。</div></details>
+</section>
+</section>

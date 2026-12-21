@@ -1,0 +1,239 @@
+
+<section class="lec" id="L2" data-nav="L02 正則化與最佳化">
+<h2>Lecture 02　正則化、核方法與凸最佳化</h2>
+<div class="lead"><p>L01 留下兩個沒解決的問題。第一，模型太複雜會過擬合，但一個一個試多項式次數太笨，有沒有連續的旋鈕？第二，除了平方損失，多數問題沒有閉式解，最小值要怎麼找？前半講用懲罰項回答第一個問題，並順勢用核把線性模型推到無限維；後半講用凸最佳化回答第二個。貫穿兩者的觀念是凸性，所以從它開始。</p></div>
+
+<section class="u" id="u21"><h3>2.1　凸性、強凸與平滑</h3>
+<p>找最小值最怕卡在一個看起來是谷底、其實不是的地方。凸函數沒有這種假谷底，所以凸性決定「找到的是不是真的」。但光是凸還不夠回答「要走多久」，為此要再量兩件事：谷底至少有多彎（強凸），坡度最多變多快（平滑）。這兩個數字的比值，就是整個 2.4 節收斂速度的來源。</p>
+<div class="key"><h5>凸函數（convex function）</h5><dl>
+<dt>定義</dt><dd>$f(\alpha x+(1-\alpha)y)\le\alpha f(x)+(1-\alpha)f(y)$，$\alpha\in(0,1)$：連接圖上兩點的弦在函數上方。定義域也必須是凸集合。</dd>
+<dt>推導</dt><dd>可微時等價於「切線在函數下方」：$f(y)\ge f(x)+\nabla f(x)\cdot(y-x)$。由定義 $f(x+\alpha(y-x))-f(x)\le\alpha(f(y)-f(x))$，除以 $\alpha$ 令 $\alpha\to0$，左邊變成方向導數 $\nabla f(x)\cdot(y-x)$。二階可微時再等價於 $\nabla^2f\succeq0$。</dd>
+<dt>影響</dt><dd>若 $\nabla f(x)=0$，切線不等式變成 $f(y)\ge f(x)$ 對所有 $y$ 成立，駐點就是全域最小。</dd>
+<dt>數值例</dt><dd>$f=x^2$，取 $x=0,y=2,\alpha=\frac12$：左邊 $f(1)=1$，右邊 $\frac12(0+4)=2$，$1\le2$。</dd>
+<dt>失效</dt><dd>凸不保證最小值存在（$e^x$ 有下界 0 但達不到），也不保證唯一（$f\equiv0$，或共線時的 OLS）。</dd></dl></div>
+<div class="key"><h5>強凸（$\mu$-strongly convex）、平滑（$\beta$-smooth）與條件數 $\kappa$</h5><dl>
+<dt>定義</dt><dd>$\mu$-強凸：$f(x)-\frac\mu2\lVert x\rVert^2$ 仍是凸的。$\beta$-平滑：$\lVert\nabla f(y)-\nabla f(x)\rVert\le\beta\lVert y-x\rVert$。$\kappa=\beta/\mu\ge1$。</dd>
+<dt>推導</dt><dd>兩者合起來，$f$ 被兩個拋物面夾住：
+$$\tfrac\mu2\lVert y-x\rVert^2\le f(y)-f(x)-\nabla f(x)\cdot(y-x)\le\tfrac\beta2\lVert y-x\rVert^2$$
+二階可微的凸函數則等價於 $\mu I\preceq\nabla^2f\preceq\beta I$，也就是 Hessian 特徵值的下界與上界。</dd>
+<dt>影響</dt><dd>$\beta$ 限制步長：超過 $2/\beta$ 可能發散。$\mu$ 保證谷底夠彎，因此最小值唯一，而且收斂是幾何速度。$\kappa$ 決定要走幾步。</dd>
+<dt>數值例</dt><dd>$f=\frac12(\theta_1^2+10\theta_2^2)$：$\mu=1$、$\beta=10$、$\kappa=10$。</dd>
+<dt>失效</dt><dd>hinge 與 $|x|$ 不可微，所以不平滑；logistic loss 平滑但不強凸，尾端越來越平；$x^4$ 在 0 附近 Hessian 為 0，嚴格凸但不強凸。</dd></dl></div>
+<p>三個性質的關係是單向的：強凸 $\Rightarrow$ 嚴格凸 $\Rightarrow$ 凸，反過來都不成立。平滑則是另一個方向的要求，說的是「不能彎太快」，和凸不凸無關：$-x^2$ 平滑但不凸。還要注意最佳化裡的 smooth 不是微積分裡「無限次可微」的意思。</p>
+<div class="eg"><b>例題　ridge 目標的 $\mu$、$\beta$、$\kappa$</b><ol>
+<li>$f_\lambda(\theta)=\frac1m\lVert X\theta-y\rVert^2+\lambda\lVert\theta\rVert^2$，Hessian 為 $2(\hat\Sigma+\lambda I)$。</li>
+<li>設 $\hat\Sigma$ 特徵值為 $9$ 與 $0$（特徵共線）。$\lambda=0$ 時 $\mu=0$，凸但不強凸，解不唯一。</li>
+<li>$\lambda=1$：$\mu=2(0+1)=2$，$\beta=2(9+1)=20$，$\kappa=10$，解唯一。</li>
+<li>$\lambda=9$：$\kappa=18/9=2$。正則化越強，問題越好解，但答案離原問題越遠。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>「凸函數一定有唯一最小值」兩個詞都錯：可能沒有，也可能不唯一。「嚴格凸」保證最多一個；「強凸」在 $\mathbb R^d$ 上才保證恰好一個。</p></div>
+<h4>練習</h4>
+<details><summary>兩個凸函數相加、相減、取最大值，哪些還是凸？</summary><div>相加與取最大值保持凸性。相減不保證，例如 $0-x^2$。hinge 是 $\max\{0,1-u\}$，兩個線性函數取最大值，所以是凸的。</div></details>
+<details><summary>凸函數加上 $\lambda\lVert\theta\rVert^2$ 之後，強凸常數至少多少？</summary><div>$2\lambda$，因為 $\nabla^2(\lambda\lVert\theta\rVert^2)=2\lambda I$。ridge 讓任何凸損失都變成強凸。</div></details>
+</section>
+
+<section class="u" id="u22"><h3>2.2　正則化：ridge 與 Lasso</h3>
+<p>1.3 節的多項式例子裡，高次模型的問題不在它有很多係數，而在那些係數為了追雜訊變得很大、正負互抵。既然如此，不必砍掉係數，只要對「大」收費就好。正則化（regularization）把 ERM 改成 $\min_f\hat R_S(f)+\lambda\,\Omega(f)$：$\Omega$ 量複雜度，$\lambda$ 是價格。離散的次數變成連續的 $\lambda$，只剩一個數字要用交叉驗證選。</p>
+<div class="key"><h5>Ridge 迴歸（Tikhonov／$\ell_2$ 正則化）</h5><dl>
+<dt>定義</dt><dd>$\min_\theta\frac1m\lVert X\theta-y\rVert^2+\lambda\lVert\theta\rVert_2^2$，解為 $\hat\theta_\lambda=(X^\top X+m\lambda I)^{-1}X^\top y$。</dd>
+<dt>推導</dt><dd>梯度 $\frac2mX^\top(X\theta-y)+2\lambda\theta=0$，乘 $\frac m2$ 整理即得。$X^\top X\succeq0$，加上 $m\lambda I$ 後特徵值至少 $m\lambda\gt0$，永遠可逆。在 $\hat\Sigma$ 的特徵方向上，ridge 把 OLS 係數乘上 $\frac{\nu_j}{\nu_j+\lambda}$。</dd>
+<dt>影響</dt><dd>資料變動小的方向（$\nu_j$ 小）縮得最兇，而那正是 OLS 變異最大的方向。用一點偏差換掉大量變異，同時改善條件數。</dd>
+<dt>數值例</dt><dd>$\nu=(4,0.1)$、$\lambda=0.4$：縮小因子 $4/4.4\approx0.91$ 與 $0.1/0.5=0.2$。</dd>
+<dt>前提</dt><dd>特徵要先標準化，否則懲罰依單位而變。係數只會縮小，一般不會剛好等於 0，不能拿來選特徵。</dd></dl></div>
+<div class="key"><h5>Lasso（$\ell_1$ 正則化）</h5><dl>
+<dt>定義</dt><dd>$\min_\theta\frac1m\lVert X\theta-y\rVert^2+\lambda\lVert\theta\rVert_1$。沒有一般閉式解。</dd>
+<dt>推導</dt><dd>先看一個座標：特徵標準化後，子問題是 $\min_z(z-\rho)^2+\lambda|z|$，$\rho$ 是沒有懲罰時的最佳值。$z\gt0$ 時導數 $2(z-\rho)+\lambda=0$ 得 $z=\rho-\frac\lambda2$，只有 $\rho\gt\frac\lambda2$ 才成立；$z\lt0$ 對稱；若 $|\rho|\le\frac\lambda2$，兩邊都不成立，最小值在 $z=0$。合起來是軟門檻（soft-thresholding）：
+$$S_{\lambda/2}(\rho)=\operatorname{sign}(\rho)\max\{|\rho|-\tfrac\lambda2,\,0\}$$</dd>
+<dt>影響</dt><dd>效果小於門檻的特徵被精確歸零，等於自動選特徵。$\lambda\ge\lambda_{\max}=\max_j\frac2m|\Phi_{\cdot j}^\top y|$ 時全部為 0。</dd>
+<dt>數值例</dt><dd>$\lambda=1$，門檻 $0.5$：$\rho=2\mapsto1.5$，$\rho=0.3\mapsto0$，$\rho=-0.8\mapsto-0.3$。</dd>
+<dt>失效</dt><dd>高度相關的特徵中常只留下一個，留誰不穩定。大的係數也被扣 $\frac\lambda2$，所以有偏。兩者折衷是 Elastic Net：$\lambda_1\lVert\theta\rVert_1+\lambda_2\lVert\theta\rVert_2^2$，代價是要調兩個參數。</dd></dl></div>
+<h4>為什麼一個會歸零、一個不會</h4>
+<p>有兩種看法，結論相同。從斜率看：靠近 0 時，$\theta^2$ 的斜率 $2\theta$ 也趨近 0，懲罰越來越沒力氣，推不到底；$|\theta|$ 的斜率永遠是 1，力道不減，可以一路推到 0。從幾何看：懲罰形式等價於限制 $\lVert\theta\rVert\le\Lambda$，損失的橢圓等高線向外擴張，碰到的第一個點就是解。$\ell_1$ 球有尖角立在座標軸上，容易先碰到尖角，那裡有座標是 0；$\ell_2$ 球是圓的，碰到的位置通常不在軸上。</p>
+<figure class="fig" id="f-ball"><b>等高線碰到約束球的位置</b>
+<div class="btns"><button id="ball-1" aria-pressed="true">Lasso $\ell_1$</button><button id="ball-2" aria-pressed="false">Ridge $\ell_2$</button></div>
+<label class="rng"><span>預算 $\Lambda$</span><input type="range" id="ball-l" min="5" max="260" value="90"><output id="ball-o"></output></label>
+<svg role="img" aria-label="約束球與等高線"></svg><p class="read" id="ball-r"></p>
+<figcaption>同一個損失、同一個預算，切換兩種約束。Lasso 在 $\Lambda$ 小的時候解停在尖角，$\theta_2$ 是精確的 0。</figcaption></figure>
+<figure class="fig" id="f-path"><b>正則化強度對權重的影響</b>
+<label class="rng"><span>$\lambda$（對數）</span><input type="range" id="path-l" min="-30" max="12" value="-6"><output id="path-o"></output></label>
+<svg role="img" aria-label="ridge 與 Lasso 的係數隨 lambda 變化"></svg><p class="read" id="path-r"></p>
+<figcaption>60 筆模擬資料、8 個標準化特徵，真實係數只有前三個非零 $(3,-2,1.5)$。左邊 ridge 一起縮小，右邊 Lasso 一個一個退場。空心圈是真實值。</figcaption></figure>
+<h4>推導：正則化就是 MAP <span class="x">補充</span></h4>
+<p>設 $y\mid x\sim\mathcal N(\theta^\top x,\sigma^2)$。先驗 $\theta\sim\mathcal N(0,\tau^2I)$ 時，負對數後驗是 $\frac1{2\sigma^2}\lVert X\theta-y\rVert^2+\frac1{2\tau^2}\lVert\theta\rVert^2$；乘上 $\frac{2\sigma^2}m$ 不改變最小點，得到 ridge，且 $\lambda=\frac{\sigma^2}{m\tau^2}$。先驗換成 Laplace（密度 $\propto e^{-|\theta_j|/b}$）就得到 Lasso，$\lambda=\frac{2\sigma^2}{mb}$。讀法很直觀：雜訊大、資料少、越相信係數小，就該用越大的 $\lambda$。</p>
+<h4>理論：$\lambda$ 怎麼換取泛化</h4>
+<p>Ridge 的超額風險有精確分解（$A_\lambda=(\hat\Sigma+\lambda I)^{-1}$）：</p>
+$$\mathbb E[R(\hat\theta_\lambda)]-R^*=\underbrace{\lambda^2\,\mathbb E[\theta_*^\top A_\lambda\Sigma A_\lambda\theta_*]}_{\text{bias}^2,\ \lambda\text{ 越大越高}}+\underbrace{\tfrac{\sigma^2}m\,\mathbb E[\operatorname{trace}(\Sigma A_\lambda\hat\Sigma A_\lambda)]}_{\text{variance},\ \lambda\text{ 越大越低}}$$
+<p>推導只要兩步：$\hat\theta_\lambda=A_\lambda\hat\Sigma\theta_*+\frac1mA_\lambda X^\top\varepsilon$，而 $A_\lambda\hat\Sigma=I-\lambda A_\lambda$，所以平均偏離是 $-\lambda A_\lambda\theta_*$，剩下的是雜訊造成的協方差。對一般的凸、$L$-Lipschitz 損失，講義給出 $\mathbb E[R(\theta_S)]\le\mathbb E[\hat R_S(\theta_S)]+\frac{2L^2}{\lambda m}$：訓練與測試的差距隨 $\lambda m$ 反比縮小。取 $\lambda=\frac LB\sqrt{2/m}$ 得 $\mathbb E[R(\theta_S)]\le\min_{\lVert\theta\rVert\le B}R(\theta)+LB\sqrt{8/m}$，式子裡沒有維度 $d$，只有範數 $B$。所以參數很多不一定過擬合，範數大才會。</p>
+<div class="eg"><b>例題　同一組資料的 OLS、ridge、Lasso</b><p>設 $\hat\Sigma=\frac1mX^\top X=I$（特徵互相垂直且標準化），$\rho=\frac1mX^\top y=(3,\,0.4,\,-1)$，$\lambda=1$。</p><ol>
+<li>OLS：$\hat\theta=\rho=(3,0.4,-1)$。</li>
+<li>Ridge：$\hat\theta=\rho/(1+\lambda)=(1.5,\,0.2,\,-0.5)$，按比例縮，沒有零。</li>
+<li>Lasso：門檻 $0.5$，$\hat\theta=(2.5,\,0,\,-0.5)$，固定扣 $0.5$，第二個歸零。</li>
+<li>比較：大係數 ridge 縮得比較多（$3\to1.5$），小係數 Lasso 比較狠（$0.4\to0$）。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>身高用公尺時係數約 80，用公分時約 0.8，預測完全一樣，懲罰卻差很多，所以正則化之前一定要標準化，而且平均與標準差只能用訓練集。另外，門檻是 $\lambda/2$ 還是 $\lambda$ 取決於損失前面有沒有 $\frac12$；講義用 $\frac1m\lVert\cdot\rVert^2$，所以是 $\lambda/2$。</p></div>
+<h4>練習</h4>
+<details><summary>$\lambda\to0$ 與 $\lambda\to\infty$ 時，ridge 解分別趨近什麼？偏差與變異呢？</summary><div>$\lambda\to0$ 趨近 OLS（秩不足時趨近最小範數解），偏差低、變異高；$\lambda\to\infty$ 趨近 0，偏差高、變異趨近 0。</div></details>
+<details><summary>你相信 1000 個特徵中只有約 10 個有用，選哪個？若認為每個都有一點用呢？</summary><div>前者選 Lasso，解稀疏；後者選 ridge，保留全部並縮小。特徵成群相關又想選特徵時用 Elastic Net。</div></details>
+<details><summary>能不能用訓練誤差選 $\lambda$？</summary><div>不能。訓練誤差永遠在 $\lambda=0$ 最小。要用驗證集或 CV。</div></details>
+</section>
+
+<section class="u" id="u23"><h3>2.3　核方法：在高維空間裡做線性迴歸</h3>
+<p>線性模型加特徵 $\phi(x)$ 可以變彎，但特徵一多，$X^\top X$ 就大到算不動，更別說無限多個特徵。核方法的觀察是：ridge 的解其實只需要資料之間的內積。如果有個函數 $K(x,x')$ 能直接給出 $\langle\phi(x),\phi(x')\rangle$，就不必真的把 $\phi(x)$ 算出來。要讓這件事嚴謹，需要一個「元素是函數」的空間，這就是 RKHS；正則化的 $\lVert\theta\rVert^2$ 也跟著換成函數的範數 $\lVert f\rVert_{\mathcal H}^2$。</p>
+<div class="key"><h5>核（kernel）與半正定對稱（PDS）</h5><dl>
+<dt>定義</dt><dd>$K:\mathcal X\times\mathcal X\to\mathbb R$ 對稱，而且對任何有限個點，Gram 矩陣 $\mathbf K=(K(x_i,x_j))_{ij}$ 都是半正定。Moore–Aronszajn 定理：每個 PDS 核都對應一個 Hilbert 空間 $\mathcal H$ 和特徵映射 $\phi$，使 $K(x,x')=\langle\phi(x),\phi(x')\rangle$；反過來也成立。</dd>
+<dt>推導</dt><dd>內積必定 PDS：$\sum_{ij}c_ic_j\langle\phi(x_i),\phi(x_j)\rangle=\lVert\sum_ic_i\phi(x_i)\rVert^2\ge0$。反方向的構造是令 $\phi(x)=K(x,\cdot)$，把一個點表示成「它和所有點的相似度」這個函數，再定義 $\langle K(x,\cdot),K(x',\cdot)\rangle=K(x,x')$。</dd>
+<dt>影響</dt><dd>任何只用到內積的演算法都能換核（kernel trick）。PDS 保證最佳化問題仍然是凸的。</dd>
+<dt>數值例</dt><dd>多項式核 $K=(x\cdot x'+1)^2$，$x=(1,2)$、$x'=(3,1)$：直接算 $(5+1)^2=36$。用 6 維特徵 $(u^2,v^2,\sqrt2uv,\sqrt2u,\sqrt2v,1)$：$9+4+12+6+4+1=36$，相同。</dd>
+<dt>失效</dt><dd>不是每個相似度函數都行。sigmoid 核 $\tanh(a\,x\cdot x'+b)$ 一般不是 PDS，對應的特徵空間不存在，最佳化可能非凸。</dd></dl></div>
+<p>有了幾個基本的核，就能組合出更多：相加、相乘、取極限、代入非負係數的冪級數，都保持 PDS。最常用的高斯核就是這樣做出來的：$e^{x\cdot x'/\sigma^2}$ 是非負係數冪級數，所以是 PDS，再正規化就得到下面這個核。</p>
+<p>另外兩個講義提過、常被忽略的概念。負定對稱核（negative definite symmetric, NDS）只要求在 $\sum_ic_i=0$ 時 $\sum_{ij}c_ic_jK(x_i,x_j)\le0$，典型例子是 $\lVert x-x'\rVert^2$；它和 PDS 的橋樑是「$K$ 為 NDS 等價於 $e^{-tK}$ 對所有 $t\gt0$ 為 PDS」，這給了高斯核是 PDS 的另一個證明。經驗核映射（empirical kernel map）則是在需要明確特徵向量時，把 $x$ 換成它和 $m$ 個訓練點的相似度 $(K(x,x_1),\dots,K(x,x_m))$，再乘上 $\mathbf K$ 虛反矩陣的平方根，內積就會等於原來的核。</p>
+<div class="key"><h5>高斯核（Gaussian／RBF kernel）</h5><dl>
+<dt>定義</dt><dd>$K(x,x')=\exp\Bigl(-\dfrac{\lVert x-x'\rVert^2}{2\sigma^2}\Bigr)$，$\sigma$ 是寬度，決定多遠算「近」。</dd>
+<dt>推導</dt><dd>$K'(x,x')=e^{x\cdot x'/\sigma^2}$，正規化 $\frac{K'(x,x')}{\sqrt{K'(x,x)K'(x',x')}}=\exp\bigl(\frac{x\cdot x'}{\sigma^2}-\frac{\lVert x\rVert^2}{2\sigma^2}-\frac{\lVert x'\rVert^2}{2\sigma^2}\bigr)$，配方即得。</dd>
+<dt>影響</dt><dd>特徵空間無限維，而且是 universal：在有界閉集合上能逼近任何連續函數，近似誤差可以壓到任意小。</dd>
+<dt>數值例</dt><dd>距離 $1$：$\sigma=1$ 時 $e^{-0.5}\approx0.607$；$\sigma=0.2$ 時 $e^{-12.5}\approx3.7\times10^{-6}$，幾乎互不相干。</dd>
+<dt>失效</dt><dd>$\sigma$ 太小，每個點只影響自己，過擬合；太大則所有點都差不多，欠擬合。同樣依賴距離，所以怕高維與未標準化。</dd></dl></div>
+<div class="key"><h5>再生核 Hilbert 空間（reproducing kernel Hilbert space, RKHS）</h5><dl>
+<dt>定義</dt><dd>元素是函數的 Hilbert 空間（完備的內積空間），而且「在 $x$ 取值」$h\mapsto h(x)$ 是連續的。再生性質：$h(x)=\langle h,K(x,\cdot)\rangle$。</dd>
+<dt>推導</dt><dd>Riesz 表示定理說，Hilbert 空間上每個連續線性泛函都能寫成和某個固定元素的內積。取值是線性的，假設它連續，就存在 $\phi(x)$ 使 $h(x)=\langle h,\phi(x)\rangle$，定義 $K(x,x')=\langle\phi(x),\phi(x')\rangle$。</dd>
+<dt>影響</dt><dd>由 Cauchy–Schwarz，$|h(x)-h(x')|\le\lVert h\rVert_{\mathcal H}\lVert\phi(x)-\phi(x')\rVert$。範數小的函數變化慢，所以懲罰 $\lVert h\rVert_{\mathcal H}^2$ 就是要求平滑。</dd>
+<dt>數值例</dt><dd>$h=2K(a,\cdot)-K(b,\cdot)$，$K(a,a)=K(b,b)=1$、$K(a,b)=0.5$：$h(a)=2-0.5=1.5$，$\lVert h\rVert^2=4-2\cdot2\cdot0.5+1=3$。</dd>
+<dt>失效</dt><dd>$L^2$ 是 Hilbert 空間但一般不是 RKHS，因為 $L^2$ 函數在單點的值可以隨便改而不影響範數。</dd></dl></div>
+<h4>推導：表示定理（representer theorem）</h4>
+<p>目標是 $\min_{f\in\mathcal H}E\bigl((f(x_i),y_i)_i\bigr)+G(\lVert f\rVert_{\mathcal H})$，$G$ 嚴格遞增。把任意 $f$ 拆成 $f=f_0+f^\perp$，$f_0$ 在 $\operatorname{span}\{K(x_i,\cdot)\}$ 裡，$f^\perp$ 和它垂直。</p>
+<ol><li>訓練點上的值不變：$f(x_i)=\langle f,K(x_i,\cdot)\rangle=\langle f_0,K(x_i,\cdot)\rangle=f_0(x_i)$，所以資料項 $E$ 一樣。</li><li>範數變大：$\lVert f\rVert^2=\lVert f_0\rVert^2+\lVert f^\perp\rVert^2$，懲罰更重。</li><li>因此最佳解一定 $f^\perp=0$，也就是 $\hat f(x)=\sum_{i=1}^m\hat\alpha_iK(x_i,x)$。</li></ol>
+<p>無限維問題縮成 $m$ 個未知數。套到平方損失就是核嶺迴歸（kernel ridge regression, KRR）：目標變成 $\frac1m\lVert\mathbf K\alpha-y\rVert^2+\lambda\alpha^\top\mathbf K\alpha$，解為 $\hat\alpha=(\mathbf K+m\lambda I)^{-1}y$。</p>
+<figure class="fig" id="f-krr"><b>核嶺迴歸：核寬 $\sigma$ 與正則化 $\lambda$</b>
+<label class="rng"><span>核寬 $\sigma$</span><input type="range" id="krr-s" min="-40" max="0" value="-20"><output id="krr-so"></output></label>
+<label class="rng"><span>$\lambda$（對數）</span><input type="range" id="krr-l" min="-60" max="5" value="-15"><output id="krr-lo"></output></label>
+<svg role="img" aria-label="核嶺迴歸擬合曲線"></svg><p class="read" id="krr-r"></p>
+<figcaption>細線是每個資料點貢獻的 $\hat\alpha_iK(x_i,\cdot)$，粗藍線是它們的總和，這就是表示定理的畫面。把 $\sigma$ 和 $\lambda$ 都拉到最小，會看到曲線穿過每個點但亂跳。</figcaption></figure>
+<div class="eg"><b>例題　兩個點的核嶺迴歸</b><ol>
+<li>$x_1=0,x_2=1$，$y=(1,0)$，高斯核 $\sigma=1$，$m\lambda=0.5$。</li>
+<li>$\mathbf K=\begin{pmatrix}1&0.607\\0.607&1\end{pmatrix}$，$\mathbf K+m\lambda I=\begin{pmatrix}1.5&0.607\\0.607&1.5\end{pmatrix}$，行列式 $2.25-0.368=1.882$。</li>
+<li>$\hat\alpha=\frac1{1.882}\begin{pmatrix}1.5\\-0.607\end{pmatrix}\approx\begin{pmatrix}0.797\\-0.322\end{pmatrix}$。</li>
+<li>預測 $\hat f(0)=0.797-0.322\cdot0.607\approx0.602$，被正則化從 1 往 0 拉。</li></ol></div>
+<table class="stack"><thead><tr><th>比較</th><th>線性 ridge（特徵 $\Phi$）</th><th>Kernel ridge</th></tr></thead><tbody><tr><td>要解的矩陣</td><td>$\Phi^\top\Phi+m\lambda I$，$d\times d$</td><td>$\mathbf K+m\lambda I$，$m\times m$</td></tr><tr><td>未知數</td><td>$\theta\in\mathbb R^d$</td><td>$\alpha\in\mathbb R^m$</td></tr><tr><td>適合</td><td>$m\gg d$</td><td>$d\gg m$ 或 $d=\infty$</td></tr><tr><td>預測成本</td><td>$O(d)$</td><td>$m$ 次核計算</td></tr></tbody></table>
+<div class="trap"><b>常見陷阱</b><p>名詞陷阱：核的 positive definite 對應的矩陣條件是 positive <b>semi</b>-definite，講義特別提醒過。另一個是以為核方法一定比較快；它把成本從特徵數搬到樣本數，$m$ 是百萬時 $O(m^3)$ 根本跑不動。</p></div>
+<h4>練習</h4>
+<details><summary>$K(x,x')=x\cdot x'-1$ 是 PDS 核嗎？</summary><div>不是。取 $x=0$，$K(0,0)=-1\lt0$，$1\times1$ 的 Gram 矩陣就不是半正定。</div></details>
+<details><summary>$d=3$ 的多項式核 $(x\cdot x'+1)^4$，特徵空間幾維？</summary><div>$\binom{d+k}{k}=\binom74=35$。</div></details>
+<details><summary>表示定理為什麼要求 $G$ 嚴格遞增？</summary><div>若 $G$ 不嚴格遞增，多出的 $f^\perp$ 可能不受罰，就不能斷定最佳解沒有垂直分量（仍存在一個落在 span 裡的解，但不是每個解都是）。</div></details>
+</section>
+
+<section class="u" id="u24"><h3>2.4　梯度下降與它的變形</h3>
+<p>Ridge 和 KRR 有閉式解，但求反矩陣要 $O(d^3)$，換個損失就沒有公式了。梯度下降（gradient descent, GD）只需要會算梯度：站在山坡上，朝最陡的下坡走一步，重複。它簡單到幾乎不用解釋，值得研究的是步子要多大、要走幾步，以及遇到 Lasso 那種有尖角的目標時怎麼辦。</p>
+<div class="key"><h5>梯度下降與學習率（learning rate）</h5><dl>
+<dt>定義</dt><dd>$\theta^{(t)}=\theta^{(t-1)}-\gamma\nabla f(\theta^{(t-1)})$，$\gamma\gt0$ 是學習率。</dd>
+<dt>推導</dt><dd>對二次函數（Hessian $A$，最小點 $\hat\theta$）$\nabla f=A(\theta-\hat\theta)$，代入得 $\theta^{(t)}-\hat\theta=(I-\gamma A)^t(\theta^{(0)}-\hat\theta)$。在 $A$ 的每個特徵方向上，誤差每步乘以 $1-\gamma a$。要收斂就要 $|1-\gamma a|\lt1$ 對所有特徵值 $a$ 成立，也就是 $0\lt\gamma\lt2/\beta$。</dd>
+<dt>影響</dt><dd>最陡的方向（$a=\beta$）限制步長，最平的方向（$a=\mu$）決定速度。$\gamma=1/\beta$ 時最慢的方向每步乘 $1-1/\kappa$；最佳固定步長 $\gamma=\frac2{\mu+\beta}$ 給 $\frac{\kappa-1}{\kappa+1}$。</dd>
+<dt>數值例</dt><dd>見下方例題。</dd>
+<dt>失效</dt><dd>$\kappa$ 很大時極慢；$\gamma\gt2/\beta$ 發散；不可微時梯度不存在；非凸時可能停在鞍點或局部最小。</dd></dl></div>
+<figure class="fig" id="f-gd"><b>學習率對梯度下降軌跡的影響</b>
+<label class="rng"><span>$\gamma$（以 $1/\beta$ 計）</span><input type="range" id="gd-g" min="5" max="215" value="100"><output id="gd-go"></output></label>
+<label class="rng"><span>條件數 $\kappa$</span><input type="range" id="gd-k" min="1" max="30" value="10"><output id="gd-ko"></output></label>
+<div class="btns"><button class="go" id="gd-play">播放</button><button id="gd-step">走一步</button><button id="gd-reset">回到起點</button></div>
+<svg role="img" aria-label="橢圓等高線上的梯度下降軌跡"></svg><p class="read" id="gd-r"></p>
+<figcaption>目標是 $f=\frac12(\theta_1^2+\kappa\theta_2^2)$。試四種設定：$0.1/\beta$（幾乎不動）、$1/\beta$（穩定）、$1.95/\beta$（左右震盪但仍收斂）、$2.1/\beta$（發散）。再把 $\kappa$ 調成 1，一步到位。</figcaption></figure>
+<h4>推導：一般凸函數的收斂 <span class="x">補充</span></h4>
+<p>講義把收斂證明留在空白頁，這裡補上強凸的版本，三步而已。</p>
+<ol><li>下降引理：$\beta$-平滑加上 $\gamma=1/\beta$，把 $\theta^+=\theta-\frac1\beta\nabla f(\theta)$ 代入上界拋物面，得 $f(\theta^+)\le f(\theta)-\frac1{2\beta}\lVert\nabla f(\theta)\rVert^2$。每一步保證下降。</li><li>強凸給梯度下界：把 $f(y)\ge f(\theta)+\nabla f(\theta)\cdot(y-\theta)+\frac\mu2\lVert y-\theta\rVert^2$ 對 $y$ 取最小，得 $\lVert\nabla f(\theta)\rVert^2\ge2\mu(f(\theta)-f^\star)$。離谷底越高，坡越陡。</li><li>合併：$f(\theta^+)-f^\star\le(1-\frac\mu\beta)(f(\theta)-f^\star)$，重複 $t$ 次並用 $1-x\le e^{-x}$，得 $e^{-t/\kappa}$。</li></ol>
+<p>沒有強凸時第二步失效，只剩 $\frac\beta{2t}\lVert\theta^{(0)}-\theta^\star\rVert^2$。各種條件下的速度整理如下。達到精度 $\varepsilon$ 要幾步，是最常考的比較。</p>
+<table class="stack"><thead><tr><th>方法</th><th>需要的條件</th><th>誤差上界</th><th>到精度 $\varepsilon$ 的步數</th></tr></thead><tbody>
+<tr><td>GD</td><td>平滑、凸</td><td>$O(\beta/t)$</td><td>$O(1/\varepsilon)$</td></tr>
+<tr><td>GD</td><td>平滑、強凸</td><td>$O(e^{-t/\kappa})$</td><td>$O(\kappa\ln\frac1\varepsilon)$</td></tr>
+<tr><td>Nesterov 加速</td><td>平滑、凸</td><td>$O(\beta/t^2)$</td><td>$O(1/\sqrt\varepsilon)$</td></tr>
+<tr><td>Nesterov 加速</td><td>平滑、強凸</td><td>$O(e^{-t/\sqrt\kappa})$</td><td>$O(\sqrt\kappa\ln\frac1\varepsilon)$</td></tr>
+<tr><td>近端梯度</td><td>平滑 $f_1$ 加凸 $f_2$</td><td>$O(\beta/t)$</td><td>$O(1/\varepsilon)$</td></tr>
+<tr><td>次梯度</td><td>$L$-Lipschitz、凸</td><td>$O(\ln t/\sqrt t)$</td><td>約 $O(1/\varepsilon^2)$</td></tr></tbody></table>
+<p>Nesterov 加速（Nesterov acceleration）先沿著上一步的方向多滑一段，再在那裡算梯度：$\theta^{(t)}=z^{(t-1)}-\gamma\nabla f(z^{(t-1)})$，$z^{(t)}=\theta^{(t)}+\omega_t(\theta^{(t)}-\theta^{(t-1)})$。在狹長山谷裡，來回震盪的分量互相抵消，沿谷底的分量累積，所以 $\kappa$ 換成 $\sqrt\kappa$。</p>
+<h4>目標有尖角時：三條路</h4>
+<p>Lasso 的 $|\theta|$ 在 0 不可微。次梯度法直接硬走，最通用也最慢；近端梯度法把平滑與尖角分開處理；座標下降一次只動一個座標，每步都有精確解。選哪條看目標的結構。</p>
+<div class="key"><h5>次梯度（subgradient）、近端算子（proximal operator）、座標下降（coordinate descent）</h5><dl>
+<dt>定義</dt><dd>次梯度集合 $\partial f(\theta)=\{v:f(\theta')\ge f(\theta)+v^\top(\theta'-\theta)\ \forall\theta'\}$，所有從下方撐住函數的斜率。近端算子 $\operatorname{prox}_{\gamma f_2}(z)=\arg\min_\theta f_2(\theta)+\frac1{2\gamma}\lVert\theta-z\rVert^2$。座標下降：輪流對每個 $\theta_j$ 做一維精確最小化。</dd>
+<dt>推導</dt><dd>近端梯度：對平滑的 $f_1$ 用二次上界、保留 $f_2$，配方後就是「先走梯度步，再做 prox」：$\theta^{(t)}=\operatorname{prox}_{\gamma f_2}(\theta^{(t-1)}-\gamma\nabla f_1(\theta^{(t-1)}))$。$f_2=\lambda\lVert\cdot\rVert_1$ 時 prox 是逐座標軟門檻 $S_{\gamma\lambda}$；$f_2$ 是集合 $\Theta$ 的指示函數時，prox 是投影，得到投影梯度下降。</dd>
+<dt>影響</dt><dd>近端法保住 $O(1/t)$，比次梯度的 $O(1/\sqrt t)$ 快。Lasso 的座標下降更新 $\theta_j\leftarrow S_{\lambda/2}(\rho_j)$ 沒有學習率要調，每輪 $O(md)$。</dd>
+<dt>數值例</dt><dd>$\partial|\cdot|(0)=[-1,1]$，$\partial|\cdot|(3)=\{1\}$。$z=0.7$、$\gamma\lambda=0.5$：prox 給 $0.2$。</dd>
+<dt>失效</dt><dd>次梯度步不保證每步下降，所以只能對歷來最佳值做保證。座標下降在尖角耦合座標時會卡住，如 $|\theta_1-\theta_2|+\frac12(\theta_1+\theta_2)+\frac12(\theta_1^2+\theta_2^2)$：在原點單動任一座標都變差，最小值卻在 $(-\frac12,-\frac12)$，值 $-\frac14$。只要不可微部分是各座標分開相加（Lasso、Elastic Net 都是），就保證到全域最小。</dd></dl></div>
+<div class="eg"><b>例題　手算兩步梯度下降</b><p>$f=\frac12(\theta_1^2+10\theta_2^2)$，起點 $(10,1)$，$\nabla f=(\theta_1,10\theta_2)$，$\mu=1,\beta=10,\kappa=10$。</p><ol>
+<li>$\gamma=1/\beta=0.1$：第一步 $(10-1,\,1-1)=(9,0)$；第二步 $(8.1,0)$。陡的方向一步解決，平的方向每步只縮 10%。</li>
+<li>最佳步長 $\gamma=\frac2{11}\approx0.182$：因子 $1-\frac2{11}=\frac9{11}$ 與 $1-\frac{20}{11}=-\frac9{11}$，兩個方向以相同速度縮小，陡的方向每步變號（震盪）。</li>
+<li>$\gamma=0.21\gt2/\beta=0.2$：$\theta_2$ 的因子 $1-2.1=-1.1$，絕對值大於 1，發散。</li>
+<li>以 $\gamma=0.1$ 把 $\theta_1$ 縮到千分之一需 $0.9^t=10^{-3}$，$t\approx65.6$，要 66 步。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>「linear rate」指的是幾何（指數）收斂，不是誤差隨 $t$ 線性下降，名稱來自有效位數線性增加。另外講義的界 $\exp(-t/\kappa)$ 說的是函數值差距；距離平方在二次函數上有類似但常數不同的界，題目要看清楚量的是什麼。</p></div>
+<h4>練習</h4>
+<details><summary>為什麼標準化特徵會讓 GD 變快？ridge 呢？</summary><div>標準化讓各方向曲率接近，$\kappa$ 變小，等高線接近圓形。ridge 把 $\kappa$ 從 $\nu_{\max}/\nu_{\min}$ 變成 $(\nu_{\max}+\lambda)/(\nu_{\min}+\lambda)$，也變小。</div></details>
+<details><summary>$\kappa=10000$ 的強凸問題，Nesterov 比 GD 大約少幾倍步數？</summary><div>$\kappa/\sqrt\kappa=\sqrt\kappa=100$ 倍（忽略常數）。</div></details>
+<details><summary>用 GD 而不用閉式解的理由有哪些？</summary><div>$d$ 很大時 $O(d^3)$ 太貴，GD 是 $O(mdT)$；非平方損失沒有閉式解；$\kappa$ 大時求反矩陣不穩（但此時 GD 也慢）。</div></details>
+</section>
+
+<section class="u" id="u25"><h3>2.5　隨機梯度下降與提早停止</h3>
+<p>GD 每走一步要看完全部 $m$ 筆資料。資料有幾億筆時，走一步就要半天。但梯度本來就是平均，而平均可以用抽樣估計：隨便抓幾十筆，方向大致就對了。這一節看抽樣帶來的雜訊怎麼處理，也會看到另一件事：訓練不跑到底，本身就是一種正則化。</p>
+<div class="key"><h5>隨機梯度下降（stochastic gradient descent, SGD）</h5><dl>
+<dt>定義</dt><dd>每步抽一個大小為 $b$ 的小批次（mini-batch）$I$，用 $\tilde\nabla=\frac1b\sum_{i\in I}\nabla\ell(f_\theta(x_i),y_i)$ 代替全梯度。一般形式：$\theta^{(t)}=\theta^{(t-1)}-\gamma_tg_t$，只要求 $\mathbb E[g_t\mid\theta^{(t-1)}]=\nabla f(\theta^{(t-1)})$。</dd>
+<dt>推導</dt><dd>無偏：每筆被抽到的機率相同，期望就是全體平均。變異：獨立抽 $b$ 筆，$\operatorname{Var}(\tilde\nabla)=\sigma_g^2/b$，$\sigma_g^2$ 是單筆梯度的變異。</dd>
+<dt>影響</dt><dd>每步成本從 $O(md)$ 降到 $O(bd)$。但雜訊不會自己消失，固定步長時會在最小值附近一直抖，抖動大小由 $\gamma\sigma_g^2/b$ 決定，所以步長要遞減，例如 $\gamma_t\propto1/\sqrt t$，強凸時 $1/(\mu t)$。</dd>
+<dt>數值例</dt><dd>$b$ 從 $32$ 變 $64$，變異減半、標準差只降為 $0.71$ 倍，成本加倍。</dd>
+<dt>失效</dt><dd>要求高精度時不划算：速度只有 $O(1/\sqrt t)$（強凸 $O(\ln t/t)$），不像 GD 有幾何收斂。非凸時雜訊反而有好處，能幫忙離開鞍點和差的局部最小。</dd></dl></div>
+<figure class="fig" id="f-sgd"><b>批次大小與步長排程</b>
+<label class="rng"><span>批次 $b$</span><input type="range" id="sgd-b" min="0" max="8" value="0"><output id="sgd-o"></output></label>
+<div class="btns"><button id="sgd-c" aria-pressed="true">固定步長</button><button id="sgd-d" aria-pressed="false">遞減步長 $\gamma_t\propto1/\sqrt t$</button><button id="sgd-n">重抽</button></div>
+<svg role="img" aria-label="SGD 軌跡"></svg><p class="read" id="sgd-r"></p>
+<figcaption>256 筆資料的二維最小平方問題，走 120 步。$b=256$ 就是 GD。比較固定步長與遞減步長在終點附近的抖動。</figcaption></figure>
+<table class="stack"><thead><tr><th>比較</th><th>GD</th><th>Mini-batch SGD</th></tr></thead><tbody><tr><td>每步用的資料</td><td>全部 $m$</td><td>$b$ 筆</td></tr><tr><td>一個 epoch 幾步</td><td>1</td><td>$\lceil m/b\rceil$</td></tr><tr><td>梯度</td><td>精確</td><td>無偏但有雜訊</td></tr><tr><td>固定步長</td><td>可收斂到最小值</td><td>在附近抖動</td></tr><tr><td>適合</td><td>小資料、要高精度</td><td>大資料、深度學習</td></tr></tbody></table>
+<p>比較兩者要用 epoch（完整看過一遍資料）而不是步數，因為 GD 一步處理的資料是 SGD 的 $m/b$ 倍。以 epoch 計，SGD 在訓練初期通常快很多。其他加速手段都建立在 SGD 上：momentum 累積過去的梯度來抵消雜訊，learning rate schedule 控制 $\gamma_t$，Adam 替每個參數各自調步長。</p>
+<div class="key"><h5>提早停止（early stopping）作為隱性正則化</h5><dl>
+<dt>定義</dt><dd>不跑到收斂，在驗證損失開始上升時停下來。</dd>
+<dt>推導</dt><dd>從 $\theta^{(0)}=0$ 開始，GD 在 $\hat\Sigma$ 的特徵方向 $\nu_j$ 上走 $t$ 步後，是 OLS 係數的 $1-(1-2\gamma\nu_j)^t\approx1-e^{-2\gamma t\nu_j}$ 倍；ridge 則是 $\frac{\nu_j}{\nu_j+\lambda}$ 倍。兩者都讓大 $\nu_j$ 的方向先到位、小 $\nu_j$ 的方向受壓抑，對應關係約為 $\lambda\approx\frac1{2\gamma t}$。</dd>
+<dt>影響</dt><dd>訓練時間變成複雜度的旋鈕：$t$ 越大等於 $\lambda$ 越小。好處是一次訓練就掃過整條正則化路徑。</dd>
+<dt>數值例</dt><dd>$\gamma=0.05$、$t=100$：約等於 $\lambda=1/(2\cdot0.05\cdot100)=0.1$。</dd>
+<dt>前提</dt><dd>起點要接近 0。這只是相似，路徑並不完全相同。</dd></dl></div>
+<div class="eg"><b>例題　epoch 與 iteration 的換算</b><ol>
+<li>$m=50000$、$b=128$：每 epoch $\lceil50000/128\rceil=\lceil390.6\rceil=391$ 步。</li>
+<li>跑 10 個 epoch 共 $3910$ 步，GD 同樣看過 10 遍資料只走 $10$ 步。</li>
+<li>$b=128$ 時梯度標準差是單筆的 $1/\sqrt{128}\approx0.088$ 倍。再放大到 $b=512$，成本 4 倍，標準差只減半。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>SGD 的梯度是「無偏」的，不是「比較小」或「有系統誤差」。名稱也容易混：有人把 $b=1$ 才叫 SGD，有人把 mini-batch 都叫 SGD；講義用最廣義的定義，只要條件期望等於真梯度就算。</p></div>
+<h4>練習</h4>
+<details><summary>固定學習率的 SGD 訓練損失停在某個值附近上下跳，該怎麼辦？</summary><div>降低學習率、使用遞減排程，或加大批次。三者都在縮小 $\gamma\sigma_g^2/b$。</div></details>
+<details><summary>提早停止和 ridge 的共同點是什麼？</summary><div>都限制 $\lVert\theta\rVert$，優先壓抑資料變異小的方向，以偏差換變異。差別在 ridge 是目標裡的顯性懲罰，提早停止是演算法造成的隱性效果。</div></details>
+</section>
+
+<section class="u" id="u26"><h3>2.6　有約束的最佳化：Lagrangian、對偶與 KKT</h3>
+<p>到這裡都是自由地找最低點，但下一講的 SVM 要求「每個點都要在正確的一側」，這是一堆不等式約束。處理約束的想法是把它變成價格：違反約束要付錢，價格訂得剛剛好時，沒有約束的最佳選擇恰好就滿足約束。這些價格叫乘子，從價格的角度重寫問題就是對偶，價格對了的條件就是 KKT。</p>
+<div class="key"><h5>Lagrangian 與對偶（duality）</h5><dl>
+<dt>定義</dt><dd>原問題（primal）$\min_xf(x)$ s.t. $g_i(x)\le0$。Lagrangian $\mathcal L(x,\alpha)=f(x)+\sum_i\alpha_ig_i(x)$，$\alpha_i\ge0$ 是乘子。對偶函數 $F(\alpha)=\inf_x\mathcal L(x,\alpha)$，對偶問題 $\max_{\alpha\ge0}F(\alpha)$。</dd>
+<dt>推導</dt><dd>弱對偶（weak duality）：$x^\star$ 可行時 $\alpha_ig_i(x^\star)\le0$，所以 $F(\alpha)\le\mathcal L(x^\star,\alpha)\le f(x^\star)$，對偶永遠是下界。$F$ 必為凹函數，因為它是一族 $\alpha$ 的線性函數取下確界，不管 $f$ 凸不凸。</dd>
+<dt>影響</dt><dd>對偶可能比較好解，或露出原問題看不到的結構。KRR 的 $\mathbf K$ 與 SVM 的內積都是在對偶裡出現的。</dd>
+<dt>數值例</dt><dd>$\min x^2$ s.t. $x\ge1$：$\mathcal L=x^2+\alpha(1-x)$，$x=\alpha/2$，$F(\alpha)=\alpha-\alpha^2/4$，最大在 $\alpha=2$，$F=1=f(1)$，沒有間隙。</dd>
+<dt>前提</dt><dd>強對偶（strong duality，$F(\alpha^\star)=f(x^\star)$）需要凸，加上 Slater 條件：存在嚴格可行點；約束是仿射時只要可行即可。非凸時可能有對偶間隙（duality gap）。</dd></dl></div>
+<div class="key"><h5>KKT 條件（Karush–Kuhn–Tucker conditions）</h5><dl>
+<dt>定義</dt><dd>$x^\star$ 為最佳解當且僅當存在 $\alpha^\star$ 滿足四件事：平穩 $\nabla_x\mathcal L(x^\star,\alpha^\star)=0$；原可行 $g_i(x^\star)\le0$；對偶可行 $\alpha_i^\star\ge0$；互補鬆弛（complementary slackness）$\alpha_i^\star g_i(x^\star)=0$。</dd>
+<dt>推導</dt><dd>強對偶時 $f(x^\star)=F(\alpha^\star)\le\mathcal L(x^\star,\alpha^\star)=f(x^\star)+\sum_i\alpha_i^\star g_i(x^\star)\le f(x^\star)$，全部變等號。所以每個非正的 $\alpha_i^\star g_i(x^\star)$ 都是 0，而且 $x^\star$ 最小化 $\mathcal L(\cdot,\alpha^\star)$，故梯度為 0。反過來，四條成立時 $(x^\star,\alpha^\star)$ 是鞍點，因此最佳。</dd>
+<dt>影響</dt><dd>互補鬆弛說：沒碰到的約束價格是 0，價格為正的約束一定碰到。SVM 只有支持向量重要，就是這一條。</dd>
+<dt>數值例</dt><dd>見下方例題。</dd>
+<dt>前提</dt><dd>講義的版本要求 $f$ 凸且可微、約束仿射、可行。非凸時 KKT 只是必要條件（還需約束規格），不保證全域最佳。</dd></dl></div>
+<figure class="fig" id="f-kkt"><b>拖曳無約束最小點，看乘子何時變正</b>
+<svg role="img" aria-label="二維 QP 與可行區域，藍點可拖曳" style="touch-action:none"></svg><p class="read" id="kkt-r"></p>
+<label class="rng"><span>目標點 $x_1$</span><input type="range" id="kkt-x" min="-10" max="40" value="30"><output id="kkt-xo"></output></label>
+<label class="rng"><span>目標點 $x_2$</span><input type="range" id="kkt-y" min="-10" max="30" value="20"><output id="kkt-yo"></output></label>
+<figcaption>目標 $f=\frac12(x_1-p_1)^2+2(x_2-p_2)^2$，約束 $x_1+x_2\le2$、$x_1\ge0$、$x_2\ge0$。預設 $p=(3,2)$ 就是講義的例子。箭頭是 $-\nabla f(x^\star)$，永遠落在碰到的約束的外法向量之間。把藍點拖進灰色區域，所有乘子變 0。</figcaption></figure>
+<h4>二次規劃（quadratic programming, QP）</h4>
+<p>目標是凸二次、約束是線性的問題叫 QP：$\min\frac12x^\top Qx+c^\top x$ s.t. $Ax\le h$，$Q\succeq0$。Lasso、KRR、SVM 都能寫成它。它有三個好性質：只要可行而且目標有下界，最小值一定存在（Frank–Wolfe 定理）；$Q\succ0$ 時唯一；有解就有強對偶，不必另外檢查嚴格可行。$Q$ 正定時對偶只剩 $\alpha\ge0$ 的約束，可以用投影梯度上升：$\alpha\leftarrow\max\{0,\alpha+\gamma(Ax(\alpha)-h)\}$，被違反的約束漲價，寬鬆的約束降價到 0 為止。</p>
+<h4>推導：從約束 ridge 重新得到表示定理</h4>
+<p>把 ridge 寫成 $\min\sum_i\xi_i^2$ s.t. $\lVert\theta\rVert^2\le\Lambda^2$、$\xi_i=y_i-\theta\cdot\phi(x_i)$。對 $\theta$ 的平穩條件給 $\theta=\frac1{2\lambda}\sum_i\alpha_i\phi(x_i)$，也就是 $\theta$ 是資料特徵的線性組合，這正是表示定理的結論。代回後對偶只含 $\mathbf K$，解得 $\hat\alpha=(\mathbf K+\lambda I)^{-1}y$（這裡的 $\lambda$ 相當於前面的 $m\lambda$，因為損失沒除以 $m$）。同一套推導下一講會在 SVM 重演一次。</p>
+<div class="key"><h5>Frank–Wolfe 演算法</h5><dl>
+<dt>定義</dt><dd>在緊緻凸集合 $\Theta$ 上：$s\in\arg\min_{s\in\Theta}\nabla f(\theta)^\top s$，$\theta\leftarrow\theta+\gamma_t(s-\theta)$，$\gamma_t=\frac2{t+1}$。</dd>
+<dt>推導</dt><dd>投影梯度的每步是「線性近似加二次項」在 $\Theta$ 上最小化，投影可能很貴。拿掉二次項，只剩線性最小化，解在頂點。由凸性與平滑得 $h_t\le(1-\gamma_t)h_{t-1}+\frac\beta2\gamma_t^2\operatorname{diam}(\Theta)^2$，歸納出 $h_t\le\frac{2\beta\operatorname{diam}(\Theta)^2}{t+2}$。</dd>
+<dt>影響</dt><dd>免投影，迭代點永遠是可行點的凸組合。gap $\nabla f(\theta)^\top(\theta-s)\ge f(\theta)-f^\star$ 每步免費得到，可當停止條件。</dd>
+<dt>數值例</dt><dd>$f=(\theta-\frac12)^2$，$\Theta=[-1,1]$，從 $-1$ 出發：$\gamma_1=1$ 到 $1$；$\gamma_2=\frac23$ 到 $-\frac13$；$\gamma_3=\frac12$ 到 $\frac13$，來回靠近 $\frac12$。</dd>
+<dt>失效</dt><dd>解在多面體邊界時會在頂點間鋸齒前進，即使 $f$ 強凸，一般也只有 $O(1/t)$。</dd></dl></div>
+<div class="eg"><b>例題　用 KKT 手解講義的 QP</b><p>$\min\frac12(x_1-3)^2+2(x_2-2)^2$ s.t. $x_1+x_2\le2$，$x_1,x_2\ge0$。</p><ol>
+<li>無約束最小點 $(3,2)$ 總和為 5，不可行，所以猜 $x_1+x_2=2$ 是緊的，其他兩個不緊，乘子為 0。</li>
+<li>平穩條件：$x_1-3+\alpha=0$、$4(x_2-2)+\alpha=0$，得 $x_1=3-\alpha$、$x_2=2-\frac\alpha4$。</li>
+<li>代入 $x_1+x_2=2$：$5-\frac54\alpha=2$，$\alpha=2.4$，$x^\star=(0.6,\,1.4)$。</li>
+<li>檢查：$x_1,x_2\ge0$ 成立，$\alpha=2.4\ge0$ 成立，互補鬆弛成立。四條都過，凸問題，所以就是最佳解。若猜錯，會出現負乘子或違反約束，就換一組緊約束再試。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>乘子為 0 不等於約束一定不緊，兩者可能同時為 0（退化）。互補鬆弛只保證至少一個是 0。另外別把「$F$ 是凹函數」誤認為需要原問題凸；它無條件成立，需要凸性的是強對偶。</p></div>
+<h4>練習</h4>
+<details><summary>找到一組 $x$ 可行、$\alpha\ge0$，且 $f(x)=F(\alpha)$，能下什麼結論？</summary><div>兩者都是最佳解。因為弱對偶說 $F(\alpha)\le f(x')$ 對所有可行 $x'$ 成立，相等表示下界達到。</div></details>
+<details><summary>penalized Lasso 與 constrained Lasso 等價嗎？</summary><div>就解的集合而言可以互相對應：$\lambda$ 的解 $\theta_\lambda$ 也是 $\Lambda=\lVert\theta_\lambda\rVert_1$ 的解；反過來每個 $\Lambda\gt0$ 都有對應的 $\lambda\ge0$。但對應關係依資料而變，沒有通用換算公式。</div></details>
+<details><summary>Frank–Wolfe 在約束問題裡為什麼不能用 $\lVert\nabla f\rVert\lt\varepsilon$ 停止？</summary><div>最佳解在邊界時梯度通常不是 0（被約束擋住），這個條件永遠不會成立。</div></details>
+</section>
+</section>

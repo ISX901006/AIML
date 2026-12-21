@@ -1,0 +1,188 @@
+
+<section class="lec" id="math" data-nav="數學基礎">
+<h2>數學基礎：六件工具</h2>
+<div class="lead"><p>三講反覆用到的數學其實只有六件：幾何（內積與投影）、矩陣（特徵分解）、微積分（梯度與 Hessian）、條件期望、集中不等式，以及估計與資訊量（MLE、MAP、KL）。這裡每件都從定義推到一個能手算的例子，並且先告訴你它之後會在哪裡出現。已經熟的可以跳過，卡住再回來。</p></div>
+
+<section class="u" id="m1"><h3>M1　內積、範數與投影</h3>
+<p>機器學習把每筆資料變成一個向量，於是「像不像」、「有多大」、「離多遠」都要能算。內積回答像不像，範數回答有多大，投影則回答「在允許的範圍內，最接近的是誰」。最小平方法就是一次投影，SVM 的邊界寬度就是一個點到平面的距離，核方法則是把內積換掉。</p>
+<div class="key"><h5>內積（inner product）與 Cauchy–Schwarz 不等式</h5><dl>
+<dt>定義</dt><dd>$\langle u,v\rangle=\sum_{j=1}^d u_jv_j=\lVert u\rVert\,\lVert v\rVert\cos\angle(u,v)$，其中 $u,v\in\mathbb R^d$，$u_j$ 是第 $j$ 個分量，$\lVert u\rVert=\sqrt{\langle u,u\rangle}$ 是長度。一般空間裡，只要滿足線性、對稱、正定（$\langle u,u\rangle\ge0$，等號只在 $u=0$）就算內積。Cauchy–Schwarz：$|\langle u,v\rangle|\le\lVert u\rVert\,\lVert v\rVert$。</dd>
+<dt>推導</dt><dd>長度平方不會是負的，所以對任何實數 $t$，$0\le\lVert u-tv\rVert^2=\lVert u\rVert^2-2t\langle u,v\rangle+t^2\lVert v\rVert^2$。這是 $t$ 的開口向上拋物線，取最低點 $t=\langle u,v\rangle/\lVert v\rVert^2$ 代回，得 $0\le\lVert u\rVert^2-\langle u,v\rangle^2/\lVert v\rVert^2$，移項開根號即可。</dd>
+<dt>影響</dt><dd>有了內積就能談角度，連「函數與函數的夾角」都能談，這正是 <a href="#u23">Hilbert 空間</a>的用途。證明裡只要看到 $\le\lVert\cdot\rVert\lVert\cdot\rVert$，多半就是它。</dd>
+<dt>數值例</dt><dd>$u=(1,2)$、$v=(3,1)$：$\langle u,v\rangle=5$，$\lVert u\rVert\lVert v\rVert=\sqrt5\sqrt{10}\approx7.07$，$\cos\angle=5/7.07\approx0.707$，夾角 $45^\circ$。</dd>
+<dt>前提</dt><dd>等號只在兩向量平行時成立。特徵尺度差很多時，內積會被大尺度的那一維主宰，所以要先標準化。</dd></dl></div>
+<div class="key"><h5>範數（norm）：$\ell_1$ 與 $\ell_2$</h5><dl>
+<dt>定義</dt><dd>$\lVert\theta\rVert_1=\sum_j|\theta_j|$，$\lVert\theta\rVert_2=\sqrt{\sum_j\theta_j^2}$。前者像在棋盤街道上走的距離，後者是直線距離。</dd>
+<dt>推導</dt><dd>兩者的關係：把 $(\sum_j|\theta_j|)^2$ 展開會多出非負的交叉項，所以 $\lVert\theta\rVert_2\le\lVert\theta\rVert_1$；對 $(|\theta_j|)_j$ 與 $(1,\dots,1)$ 用 Cauchy–Schwarz，得 $\lVert\theta\rVert_1\le\sqrt d\,\lVert\theta\rVert_2$。</dd>
+<dt>影響</dt><dd>$\ell_1$ 的單位球有尖角，$\ell_2$ 的是圓的。這個幾何差別就是 <a href="#u22">Lasso 會產生零、ridge 不會</a>的原因。</dd>
+<dt>數值例</dt><dd>$\theta=(3,-4)$：$\lVert\theta\rVert_1=7$，$\lVert\theta\rVert_2=5$，而 $5\le7\le\sqrt2\cdot5\approx7.07$。</dd>
+<dt>前提</dt><dd>$\ell_1$ 在有分量為 0 的地方不可微，不能直接用梯度下降。</dd></dl></div>
+<h4>推導：正交投影（orthogonal projection）</h4>
+<p>給一個矩陣 $X\in\mathbb R^{m\times d}$，它的各行張成一個子空間 $\operatorname{im}(X)=\{X\theta\}$。要在裡面找離 $y$ 最近的點，直覺是從 $y$ 垂直掉下來，也就是殘差 $y-X\theta$ 和每一行都垂直：</p>
+$$X^\top(y-X\theta)=0\;\Rightarrow\;X^\top X\theta=X^\top y\;\Rightarrow\;\hat y=X\theta=\underbrace{X(X^\top X)^{-1}X^\top}_{\Pi}\,y$$
+<p>$\Pi$ 叫投影矩陣，滿足 $\Pi^\top=\Pi$（對稱）與 $\Pi^2=\Pi$（投影兩次和一次一樣）。為什麼垂直就是最近？對子空間裡任何別的點 $z$，$y-z=(y-\hat y)+(\hat y-z)$ 兩段互相垂直，由畢氏定理 $\lVert y-z\rVert^2=\lVert y-\hat y\rVert^2+\lVert\hat y-z\rVert^2\ge\lVert y-\hat y\rVert^2$。</p>
+<div class="eg"><b>例題　把點投影到一條線上</b><ol>
+<li>題目：把 $y=(3,1)$ 投影到方向 $x=(1,1)$ 上。</li>
+<li>一維時 $\theta=\dfrac{x^\top y}{x^\top x}=\dfrac{3+1}{1+1}=2$，所以 $\hat y=2\cdot(1,1)=(2,2)$。</li>
+<li>檢查：殘差 $(3,1)-(2,2)=(1,-1)$，和 $x$ 的內積 $1-1=0$，確實垂直。</li>
+<li>距離為 $\sqrt{1^2+(-1)^2}=\sqrt2$，這條線上沒有更近的點。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>點 $x_0$ 到超平面 $\{w\cdot x+b=0\}$ 的距離是 $|w\cdot x_0+b|/\lVert w\rVert$，很多人漏掉分母。原因是 $w$ 可以任意放大，沒有除以長度就不是距離。這個分母就是 SVM 最佳化問題的起點。</p></div>
+<h4>練習</h4>
+<details><summary>$x_0=(2,1)$ 到直線 $3x_1+4x_2-5=0$ 的距離是多少？</summary><div>$|3\cdot2+4\cdot1-5|/\sqrt{9+16}=5/5=1$。</div></details>
+<details><summary>$\Pi^2=\Pi$ 的矩陣，特徵值可能是哪些？</summary><div>若 $\Pi v=\nu v$，則 $\nu v=\Pi v=\Pi^2v=\nu^2v$，所以 $\nu=\nu^2$，只能是 0 或 1。因此 $\operatorname{trace}(\Pi)$ 等於 1 的個數，也就是子空間的維度 $d$。這個事實在 <a href="#u17">OLS 訓練誤差</a>會用到。</div></details>
+</section>
+
+<section class="u" id="m2"><h3>M2　特徵分解、正定矩陣與條件數</h3>
+<p>投影告訴你最近的點在哪，但還不知道問題「好不好解」。矩陣把空間往不同方向拉長或壓扁，特徵分解就是找出那些只被伸縮、不被旋轉的方向。知道每個方向被拉多長，就知道梯度下降會不會來回震盪、OLS 的估計在哪個方向不可靠，也知道資料主要沿著哪個方向散開。</p>
+<div class="key"><h5>特徵分解（eigen-decomposition）</h5><dl>
+<dt>定義</dt><dd>$Av=\nu v$，$v\ne0$ 是特徵向量，$\nu$ 是特徵值，表示 $A$ 對 $v$ 只做 $\nu$ 倍伸縮。對稱矩陣一定能寫成 $A=V\Lambda V^\top$，$V$ 的各行是互相垂直的單位特徵向量，$\Lambda=\operatorname{diag}(\nu_1,\dots,\nu_d)$。</dd>
+<dt>推導</dt><dd>$Av=\nu v\Leftrightarrow(A-\nu I)v=0$ 有非零解 $\Leftrightarrow\det(A-\nu I)=0$。不同特徵值的方向互相垂直：$\nu_1v_1^\top v_2=(Av_1)^\top v_2=v_1^\top Av_2=\nu_2v_1^\top v_2$，既然 $\nu_1\ne\nu_2$，就有 $v_1^\top v_2=0$。</dd>
+<dt>影響</dt><dd>在特徵座標裡，$A^t=V\Lambda^tV^\top$，矩陣連乘變成一堆獨立的數字連乘。<a href="#u24">梯度下降的收斂分析</a>就是這樣做的。</dd>
+<dt>數值例</dt><dd>$A=\begin{pmatrix}2&1\\1&2\end{pmatrix}$：$\det(A-\nu I)=(2-\nu)^2-1=0$，$\nu=3,1$，方向 $(1,1)/\sqrt2$ 與 $(1,-1)/\sqrt2$。驗算 $\operatorname{trace}=4=3+1$，$\det=3=3\times1$。</dd>
+<dt>前提</dt><dd>垂直的特徵基底只保證對稱矩陣有。長方形矩陣要改用奇異值分解（SVD）$X=U\Sigma V^\top$，$X$ 的奇異值平方等於 $X^\top X$ 的特徵值。</dd></dl></div>
+<div class="key"><h5>半正定（positive semi-definite, PSD）</h5><dl>
+<dt>定義</dt><dd>對稱矩陣 $A$ 滿足 $z^\top Az\ge0$ 對所有 $z$ 成立，記作 $A\succeq0$。若 $z\neq0$ 時嚴格大於 0 則是正定 $A\succ0$。</dd>
+<dt>推導</dt><dd>令 $c=V^\top z$，則 $z^\top Az=c^\top\Lambda c=\sum_j\nu_jc_j^2$。所以 PSD 等價於所有特徵值 $\nu_j\ge0$。$X^\top X$ 必為 PSD，因為 $z^\top X^\top Xz=\lVert Xz\rVert^2\ge0$。</dd>
+<dt>影響</dt><dd>Hessian 為 PSD 就是凸函數；Gram 矩陣為 PSD 才是合法的核；QP 的 $Q$ 為 PSD 才好解。三講的「好解」幾乎都在說 PSD。</dd>
+<dt>數值例</dt><dd>上面的 $A$ 特徵值 $3,1$，正定。$\begin{pmatrix}1&2\\2&1\end{pmatrix}$ 特徵值 $3,-1$，不是 PSD；取 $z=(1,-1)$ 得 $z^\top Az=-2$。</dd>
+<dt>前提</dt><dd>元素全為正不代表 PSD（剛剛就是反例），元素有負也可能是 PSD。看特徵值，不看元素正負。</dd></dl></div>
+<div class="key"><h5>條件數（condition number）</h5><dl>
+<dt>定義</dt><dd>正定矩陣 $\kappa(A)=\nu_{\max}/\nu_{\min}\ge1$。一般矩陣用最大與最小奇異值的比。</dd>
+<dt>推導</dt><dd>$X=U\Sigma V^\top\Rightarrow X^\top X=V\Sigma^2V^\top$，奇異值變平方，因此 $\kappa(X^\top X)=\kappa(X)^2$。</dd>
+<dt>影響</dt><dd>$\kappa$ 越大，損失的等高線越扁，梯度下降越慢，直接求反矩陣也越不穩。標準化特徵和加 ridge 都會讓它變小。</dd>
+<dt>數值例</dt><dd>$\nu=100,1$ 時 $\kappa=100$；加上 $\lambda=10$ 的 ridge 後是 $110/11=10$。</dd>
+<dt>失效</dt><dd>$\nu_{\min}=0$ 時 $\kappa=\infty$，反矩陣不存在，要用虛反矩陣或正則化。</dd></dl></div>
+<h4>推導：PCA 就是特徵分解的應用</h4>
+<p>主成分分析（principal component analysis, PCA）在 L01 被列為非監督式學習的例子。它問的是：把置中後的資料壓到一條線上，哪個方向保留最多變異？單位方向 $w$ 上的投影變異是 $\frac1m\sum_i(w^\top x_i)^2=w^\top\hat\Sigma w$。在特徵座標下 $w^\top\hat\Sigma w=\sum_j\nu_jc_j^2$ 且 $\sum_jc_j^2=1$，這是特徵值的加權平均，最大就是 $\nu_{\max}$，發生在 $w$ 等於對應的特徵向量。</p>
+<figure class="fig" id="f-pca"><b>轉動投影軸，找出變異最大的方向</b>
+<label class="rng"><span>投影軸角度</span><input type="range" id="pca-a" min="0" max="180" value="100"><output id="pca-o"></output></label>
+<div class="btns"><button id="pca-go">轉到第一主成分</button></div>
+<svg role="img" aria-label="二維資料點與投影軸"></svg><p class="read" id="pca-r"></p>
+<figcaption>灰線是每個點到軸的垂直距離，紅點是投影。點到原點的距離固定，所以由畢氏定理，「投影變異最大」和「垂直距離平方和最小」是同一件事。</figcaption></figure>
+<div class="eg"><b>例題　二維資料的第一主成分</b><ol>
+<li>已置中的資料協方差 $\hat\Sigma=\begin{pmatrix}2&1\\1&2\end{pmatrix}$，特徵值 $3,1$。</li>
+<li>第一主成分方向 $w=(1,1)/\sqrt2$，投影變異 $3$。</li>
+<li>解釋變異比例 $3/(3+1)=75\%$。</li>
+<li>點 $(2,0)$ 在第一主成分上的座標是 $w^\top x=2/\sqrt2\approx1.414$。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>PCA 找的是輸入變異最大的方向，沒有看標籤 $y$，所以變異大不等於對分類有用。另外 $\kappa(X^\top X)=\kappa(X)^2$ 常被考：用正規方程式解 OLS 時，數值誤差跟著平方後的條件數走，QR 或 SVD 直接處理 $X$ 才避得開。</p></div>
+<h4>練習</h4>
+<details><summary>$A\succeq0$ 且 $\lambda\gt0$，$A+\lambda I$ 一定可逆嗎？</summary><div>一定。$A+\lambda I$ 的特徵值是 $\nu_j+\lambda\ge\lambda\gt0$，沒有零特徵值。ridge 永遠有唯一解就是這個原因。</div></details>
+<details><summary>$X$ 的奇異值為 $10$ 與 $0.1$，$\kappa(X^\top X)$ 是多少？</summary><div>$\kappa(X)=100$，$\kappa(X^\top X)=100^2=10^4$。</div></details>
+</section>
+
+<section class="u" id="m3"><h3>M3　梯度、Hessian 與 Taylor 展開</h3>
+<p>特徵分解處理的是固定的矩陣，但訓練模型要面對的是一個會彎曲的損失函數。梯度告訴你現在站的地方往哪邊最陡，Hessian 告訴你坡度變化得多快，Taylor 展開則把兩者拼成一個局部的二次近似。整個 L02 的最佳化理論，都是在操作這個近似。</p>
+<div class="key"><h5>梯度（gradient）</h5><dl>
+<dt>定義</dt><dd>$\nabla f(\theta)=\bigl(\tfrac{\partial f}{\partial\theta_1},\dots,\tfrac{\partial f}{\partial\theta_d}\bigr)^\top$，每個分量是「只動一個座標時的斜率」。</dd>
+<dt>推導</dt><dd>沿單位方向 $v$ 走，斜率是方向導數 $\frac{d}{dt}f(\theta+tv)|_{t=0}=\nabla f(\theta)^\top v=\lVert\nabla f\rVert\cos\angle$。由 Cauchy–Schwarz，$v$ 與梯度同向時最大。所以梯度指向最陡上升，負梯度指向最陡下降。常用公式：$\nabla(c^\top\theta)=c$，$\nabla(\theta^\top A\theta)=2A\theta$（$A$ 對稱），$\nabla\lVert X\theta-y\rVert^2=2X^\top(X\theta-y)$。</dd>
+<dt>影響</dt><dd>梯度為零是極值的必要條件；對凸函數則是充分條件，找到就是全域最小。</dd>
+<dt>數值例</dt><dd>$f(\theta)=\theta_1^2+3\theta_1\theta_2$，在 $(1,2)$：$\nabla f=(2\theta_1+3\theta_2,\,3\theta_1)=(8,3)$。</dd>
+<dt>失效</dt><dd>梯度只在很小的範圍內準，步子太大就會走過頭。不可微的點（如 $|\theta|$ 的 0）沒有梯度，要改用次梯度。</dd></dl></div>
+<div class="key"><h5>Hessian 矩陣</h5><dl>
+<dt>定義</dt><dd>$\nabla^2f(\theta)\in\mathbb R^{d\times d}$，第 $(i,j)$ 元素是 $\frac{\partial^2f}{\partial\theta_i\partial\theta_j}$，也就是梯度的導數。</dd>
+<dt>推導</dt><dd>對 $g(t)=f(\theta+tv)$ 連微兩次得 $g''(0)=v^\top\nabla^2f(\theta)\,v$，所以 Hessian 描述每個方向的彎曲程度，最大與最小彎曲就是它的最大與最小特徵值。</dd>
+<dt>影響</dt><dd>PSD 就是凸；特徵值下界 $\mu$ 是強凸常數，上界 $\beta$ 是平滑常數，$1/\beta$ 是安全的學習率，$\beta/\mu$ 決定收斂速度。</dd>
+<dt>數值例</dt><dd>$f=\frac12(\theta_1^2+10\theta_2^2)$：$\nabla^2f=\operatorname{diag}(1,10)$，$\mu=1$、$\beta=10$、$\kappa=10$。</dd>
+<dt>失效</dt><dd>有正有負的特徵值代表鞍點，此時梯度為零也不是極小。非凸問題（神經網路）常見。</dd></dl></div>
+<div class="key"><h5>二階 Taylor 展開</h5><dl>
+<dt>定義</dt><dd>$f(\theta+\Delta)\approx f(\theta)+\nabla f(\theta)^\top\Delta+\frac12\Delta^\top\nabla^2f(\theta)\Delta$。</dd>
+<dt>推導</dt><dd>對一維函數 $g(t)=f(\theta+t\Delta)$ 用微積分基本定理展開到二階，再代 $t=1$。</dd>
+<dt>影響</dt><dd>二次函數的展開沒有誤差，所以 ridge 與 OLS 的分析可以寫等號而不是近似。</dd>
+<dt>數值例</dt><dd>$f(\theta)=e^\theta$ 在 0 附近，$\Delta=0.1$：近似 $1+0.1+0.005=1.105$，真值 $1.10517$。</dd>
+<dt>失效</dt><dd>$\Delta$ 大時誤差是三階項，迅速變大。同例取 $\Delta=2$，近似 $5$，真值 $7.39$。</dd></dl></div>
+<h4>推導：鏈式法則（chain rule）</h4>
+<p>模型是一層一層疊起來的，要對最裡面的參數微分，就把每一層的導數乘起來：$\frac{\partial\ell}{\partial\theta}=\frac{\partial\ell}{\partial\hat y}\cdot\frac{\partial\hat y}{\partial\theta}$。L03 的梯度提升（gradient boosting）只用第一段 $\partial\ell/\partial\hat y$；將來神經網路的反向傳播（backpropagation）則是把這條式子從最後一層往回重複套用。</p>
+<div class="eg"><b>例題　用鏈式法則算一筆資料的梯度</b><ol>
+<li>模型 $\hat y=\theta x$，平方損失 $\ell=(\hat y-y)^2$，$x=2,\;y=3,\;\theta=1$。</li>
+<li>往前算：$\hat y=2$，$\ell=1$。</li>
+<li>往回算：$\partial\ell/\partial\hat y=2(\hat y-y)=-2$，$\partial\hat y/\partial\theta=x=2$。</li>
+<li>相乘：$\partial\ell/\partial\theta=-4$。負號表示應該把 $\theta$ 調大。</li>
+<li>取學習率 $0.1$：$\theta\leftarrow1-0.1\cdot(-4)=1.4$，新的 $\hat y=2.8$，損失降到 $0.04$。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>梯度是「上升」最快的方向，更新式一定有負號。另一個常錯的是把「梯度為零」直接當成最小值：沒有凸性時，它可能是最大值或鞍點。</p></div>
+<h4>練習</h4>
+<details><summary>$f(\theta)=\lVert X\theta-y\rVert^2+\lambda\lVert\theta\rVert^2$ 的梯度與 Hessian？</summary><div>$\nabla f=2X^\top(X\theta-y)+2\lambda\theta$，$\nabla^2f=2(X^\top X+\lambda I)$。$\lambda\gt0$ 時 Hessian 正定，所以有唯一最小值。</div></details>
+<details><summary>$f=\theta_1^2-\theta_2^2$ 在原點是極小嗎？</summary><div>不是。梯度為零，但 Hessian 是 $\operatorname{diag}(2,-2)$，一正一負，是鞍點。</div></details>
+</section>
+
+<section class="u" id="m4"><h3>M4　條件期望與變異數</h3>
+<p>前面三件工具假設損失函數是已知的，但真正的損失是「對未來資料的平均」，資料是隨機的。所以需要一套語言描述平均、描述在已知 $x$ 之後的平均，以及描述結果有多不穩。Bayes predictor、bias–variance 分解、OLS 的風險公式都靠這一節的三條恆等式。</p>
+<div class="key"><h5>條件期望（conditional expectation）與塔性質（tower property）</h5><dl>
+<dt>定義</dt><dd>$\mathbb E[y\mid x]=\sum_y y\,\mathbb P(y\mid x)$（連續時改積分）：知道 $x$ 之後對 $y$ 的平均猜測，本身是 $x$ 的函數。塔性質：$\mathbb E[y]=\mathbb E_x\bigl[\mathbb E[y\mid x]\bigr]$。</dd>
+<dt>推導</dt><dd>$\mathbb E_x[\mathbb E[y\mid x]]=\sum_x\mathbb P(x)\sum_yy\,\mathbb P(y\mid x)=\sum_{x,y}y\,\mathbb P(x,y)=\mathbb E[y]$。</dd>
+<dt>影響</dt><dd>風險可寫成 $R(f)=\mathbb E_x[r(f(x)\mid x)]$，於是可以對每個 $x$ 分開最小化，這就是 <a href="#u12">Bayes predictor</a> 的來源。</dd>
+<dt>數值例</dt><dd>六成是晴天平均賣 100 杯，四成是雨天平均賣 50 杯：$\mathbb E=0.6\cdot100+0.4\cdot50=80$ 杯。</dd>
+<dt>前提</dt><dd>期望值要存在（$\mathbb E|y|\lt\infty$）。用在平方損失時還要求 $\mathbb E[y^2]\lt\infty$。</dd></dl></div>
+<div class="key"><h5>變異數（variance）與全變異數定律（law of total variance）</h5><dl>
+<dt>定義</dt><dd>$\operatorname{Var}(y)=\mathbb E[(y-\mathbb E y)^2]=\mathbb E[y^2]-(\mathbb Ey)^2$。全變異數：$\operatorname{Var}(y)=\mathbb E[\operatorname{Var}(y\mid x)]+\operatorname{Var}(\mathbb E[y\mid x])$。</dd>
+<dt>推導</dt><dd>關鍵是「加一項減一項」。令 $g=\mathbb E[y\mid x]$，對任意常數 $c$（給定 $x$ 時）：$\mathbb E[(y-c)^2\mid x]=\mathbb E[(y-g)^2\mid x]+2(g-c)\underbrace{\mathbb E[y-g\mid x]}_{0}+(g-c)^2=\operatorname{Var}(y\mid x)+(g-c)^2$。交叉項消失是因為 $g$ 就是平均。</dd>
+<dt>影響</dt><dd>這一行直接給出兩個結論：平方損失的最佳預測是條件平均；bias–variance 分解也是同一招。獨立變數平均後 $\operatorname{Var}(\frac1m\sum Z_i)=\sigma^2/m$，這是「資料越多越準」的來源。</dd>
+<dt>數值例</dt><dd>承上例，晴雨兩組內變異都設為 $25$：組內平均 $25$，組間 $0.6(20)^2+0.4(-30)^2=600$，總變異 $625$。</dd>
+<dt>失效</dt><dd>$\sigma^2/m$ 需要獨立（或至少不相關）。隨機森林的樹彼此相關，平均後變異就降不到零。</dd></dl></div>
+<div class="eg"><b>例題　向量的情形：$\operatorname{Cov}(A\varepsilon)=A\operatorname{Cov}(\varepsilon)A^\top$</b><ol>
+<li>設 $\varepsilon\in\mathbb R^2$ 各分量獨立、變異 $\sigma^2=4$，$A=\begin{pmatrix}1&1\\0&2\end{pmatrix}$。</li>
+<li>$\operatorname{Cov}(\varepsilon)=4I$，所以 $\operatorname{Cov}(A\varepsilon)=4AA^\top=4\begin{pmatrix}2&2\\2&4\end{pmatrix}=\begin{pmatrix}8&8\\8&16\end{pmatrix}$。</li>
+<li>驗算第一分量：$\operatorname{Var}(\varepsilon_1+\varepsilon_2)=4+4=8$，正確。</li></ol><p>把 $A$ 換成 $(X^\top X)^{-1}X^\top$，就是 OLS 係數的協方差 $\sigma^2(X^\top X)^{-1}$。</p></div>
+<div class="trap"><b>常見陷阱</b><p>另一個 OLS 會用的技巧是跡（trace）：$z^\top Az=\operatorname{trace}(Azz^\top)$，因為純量等於自己的跡，而跡可以循環搬動。這樣就能把期望搬到 $zz^\top$ 上：$\mathbb E[z^\top Az]=\operatorname{trace}(A\,\mathbb E[zz^\top])$。常見錯誤是以為跡可以任意交換順序；其實只能循環，$\operatorname{trace}(ABC)=\operatorname{trace}(CAB)$，不等於 $\operatorname{trace}(ACB)$。</p></div>
+<h4>練習</h4>
+<details><summary>$\varepsilon$ 各分量獨立、均值 0、變異 $\sigma^2$，$\mathbb E[\varepsilon^\top A\varepsilon]$ 是多少？</summary><div>$\operatorname{trace}(A\cdot\sigma^2I)=\sigma^2\operatorname{trace}(A)$。</div></details>
+<details><summary>用常數 $c$ 預測 $y$，$\mathbb E[(y-c)^2]$ 的最小值是多少？在哪裡發生？</summary><div>由加減項技巧，$\mathbb E[(y-c)^2]=\operatorname{Var}(y)+(\mathbb Ey-c)^2$，在 $c=\mathbb Ey$ 時最小，最小值是 $\operatorname{Var}(y)$。</div></details>
+</section>
+
+<section class="u" id="m5"><h3>M5　集中不等式：樣本平均離真值多遠</h3>
+<p>上一節的 $\sigma^2/m$ 說平均會越來越準，但「有多大把握」還沒回答。集中不等式（concentration inequality）給的是這種句子：以至少 95% 的機率，誤差不超過多少。PAC 理論和交叉驗證的保證，都是 Hoeffding 加上 union bound 兩步做出來的。</p>
+<div class="key"><h5>Markov 不等式</h5><dl>
+<dt>定義</dt><dd>$Z\ge0$、$a\gt0$：$\mathbb P(Z\ge a)\le\mathbb E[Z]/a$。</dd>
+<dt>推導</dt><dd>$Z\ge a\,\mathbf 1_{Z\ge a}$ 恆成立，兩邊取期望即可。</dd>
+<dt>影響</dt><dd>把「平均小」翻譯成「大機率小」。L01 用它說明期望保證可以換成高機率保證。</dd>
+<dt>數值例</dt><dd>平均超額風險 $0.02$，則超過 $0.1$ 的機率至多 $0.02/0.1=20\%$。</dd>
+<dt>前提</dt><dd>$Z$ 必須非負。界很鬆，隨 $a$ 只以 $1/a$ 下降。</dd></dl></div>
+<div class="key"><h5>Hoeffding 不等式</h5><dl>
+<dt>定義</dt><dd>獨立的 $Z_1,\dots,Z_m\in[a,b]$，$\bar Z=\frac1m\sum_iZ_i$：$\mathbb P(|\bar Z-\mathbb E\bar Z|\ge\varepsilon)\le2\exp\!\Bigl(-\dfrac{2m\varepsilon^2}{(b-a)^2}\Bigr)$。</dd>
+<dt>推導</dt><dd>對 $e^{s(\bar Z-\mathbb E\bar Z)}$ 用 Markov，獨立使期望值變成乘積；有界變數滿足 $\mathbb E[e^{s(Z-\mathbb EZ)}]\le e^{s^2(b-a)^2/8}$（Hoeffding 引理）。得到 $\exp(-s\varepsilon+\frac{s^2(b-a)^2}{8m})$，取最好的 $s=\frac{4m\varepsilon}{(b-a)^2}$ 就是指數 $-\frac{2m\varepsilon^2}{(b-a)^2}$。左右兩邊各算一次，前面乘 2。</dd>
+<dt>影響</dt><dd>令右邊等於 $\delta$ 反解：誤差 $\varepsilon=(b-a)\sqrt{\log(2/\delta)/(2m)}$。精度很貴（$m\propto1/\varepsilon^2$），信心很便宜（$m\propto\log(1/\delta)$）。</dd>
+<dt>數值例</dt><dd>擲硬幣 $m=500$、$\delta=0.02$：$\varepsilon=\sqrt{\log100/1000}\approx0.068$。</dd>
+<dt>前提</dt><dd>要獨立、有界、而且函數<b>事先固定</b>。拿訓練資料挑出來的 $f_S$ 直接套會錯。它也不看變異數，所以 $p$ 接近 0 或 1 時偏鬆。</dd></dl></div>
+<div class="key"><h5>聯集界（union bound）</h5><dl>
+<dt>定義</dt><dd>$\mathbb P(\bigcup_kA_k)\le\sum_k\mathbb P(A_k)$。</dd>
+<dt>推導</dt><dd>$\mathbf 1_{\cup A_k}\le\sum_k\mathbf 1_{A_k}$，取期望。</dd>
+<dt>影響</dt><dd>一個假說出錯的機率乘以假說個數，就能同時保證所有假說。配合 Hoeffding，個數只以 $\log|\mathcal H|$ 進入樣本數。</dd>
+<dt>數值例</dt><dd>100 個模型各有 $0.05\%$ 機率估錯超過 $\varepsilon$，至少一個出錯的機率不超過 $5\%$。</dd>
+<dt>失效</dt><dd>事件高度重疊時很鬆；無限多個假說時右邊是無限大，要用加權（L03 的可數類）或更進階的工具。</dd></dl></div>
+<div class="eg"><b>例題　需要擲幾次硬幣</b><ol>
+<li>想以 95% 信心把機率估到 $\pm0.05$，也就是 $\varepsilon=0.05$、$\delta=0.05$。</li>
+<li>$m\ge\dfrac{\log(2/\delta)}{2\varepsilon^2}=\dfrac{\log40}{0.005}=\dfrac{3.689}{0.005}\approx737.8$，取 $738$ 次。</li>
+<li>精度改成 $\pm0.025$：$m$ 變 4 倍，約 $2952$ 次。</li>
+<li>信心改成 99.5%（$\delta=0.005$）：只多 $\log400/\log40\approx1.62$ 倍，約 $1199$ 次。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>「誤差減半，資料加倍」是錯的，要加到四倍。另外 Hoeffding 是上界，實際出錯機率通常遠低於 $\delta$；講義的模擬裡 $\delta=0.05$，實際觀察到只有約 $0.003$。</p></div>
+<h4>練習</h4>
+<details><summary>損失範圍從 $[0,1]$ 變成 $[0,10]$，相同精度需要幾倍資料？</summary><div>$m\propto(b-a)^2$，需要 $100$ 倍。</div></details>
+<details><summary>同時比較 $K$ 個模型，為什麼樣本數只多了 $\log K$？</summary><div>要求 $2Ke^{-2m\varepsilon^2}\le\delta$，解得 $m\ge\frac{\log K+\log(2/\delta)}{2\varepsilon^2}$。Hoeffding 的指數衰減把乘上去的 $K$ 變成對數。</div></details>
+</section>
+
+<section class="u" id="m6"><h3>M6　MLE、MAP、熵與 KL divergence</h3>
+<p>最後一件工具解釋損失函數從哪裡來。平方損失、交叉熵看起來像憑空選的，其實多半是「假設一個機率模型，再找最能解釋資料的參數」得到的結果。加上先驗之後，正則化也自然出現。</p>
+<div class="key"><h5>最大概似（MLE）與最大後驗（MAP）</h5><dl>
+<dt>定義</dt><dd>最大概似估計（maximum likelihood estimation, MLE）：$\hat\theta_{\text{MLE}}=\arg\max_\theta p(S\mid\theta)$。最大後驗估計（maximum a posteriori, MAP）：$\hat\theta_{\text{MAP}}=\arg\max_\theta p(S\mid\theta)\,p(\theta)$，$p(\theta)$ 是先驗（prior），代表看資料之前的信念。</dd>
+<dt>推導</dt><dd>由 Bayes 定理 $p(\theta\mid S)\propto p(S\mid\theta)p(\theta)$。取負對數：$-\log p(\theta\mid S)=\underbrace{-\sum_i\log p(y_i\mid x_i,\theta)}_{\text{資料項}}\underbrace{-\log p(\theta)}_{\text{懲罰項}}+\text{常數}$。</dd>
+<dt>影響</dt><dd>高斯雜訊的 MLE 就是最小平方；再加高斯先驗的 MAP 就是 ridge；換成 Laplace 先驗就是 Lasso。推導見 <a href="#u22">2.2</a>。</dd>
+<dt>數值例</dt><dd>擲 3 次全是正面。MLE 給 $\hat p=1$；用 Beta$(2,2)$ 先驗的 MAP 給 $\frac{3+1}{3+2}=0.8$，沒有那麼武斷。</dd>
+<dt>失效</dt><dd>資料少時 MLE 容易過擬合，MAP 則會被錯的先驗帶偏。資料趨於無限時先驗的影響消失，兩者趨近。</dd></dl></div>
+<div class="key"><h5>熵（entropy）與 KL divergence</h5><dl>
+<dt>定義</dt><dd>熵 $H(p)=-\sum_yp_y\log p_y$，衡量不確定性。KL 散度（Kullback–Leibler divergence）$D_{\mathrm{KL}}(p\Vert q)=\sum_yp_y\log\frac{p_y}{q_y}$，衡量用 $q$ 代替真實分布 $p$ 要多付的代價。</dd>
+<dt>推導</dt><dd>非負性：$\log$ 是凹函數，由 Jensen 不等式 $-D_{\mathrm{KL}}=\sum_yp_y\log\frac{q_y}{p_y}\le\log\sum_yp_y\frac{q_y}{p_y}\le\log1=0$，等號只在 $p=q$。拆開來看，交叉熵 $-\sum_yp_y\log q_y=H(p)+D_{\mathrm{KL}}(p\Vert q)$。</dd>
+<dt>影響</dt><dd>$H(p)$ 與模型無關，所以最小化交叉熵等於最小化 KL，最小值在 $q=p$。因此 <a href="#u36">softmax loss</a> 會把預測機率推向真實的類別機率。熵本身則是決策樹的不純度。</dd>
+<dt>數值例</dt><dd>$p=(0.5,0.5)$、$q=(0.9,0.1)$：$D_{\mathrm{KL}}(p\Vert q)=0.5\ln\frac{0.5}{0.9}+0.5\ln\frac{0.5}{0.1}\approx0.511$；反過來 $D_{\mathrm{KL}}(q\Vert p)\approx0.368$。</dd>
+<dt>失效</dt><dd>不對稱、也不滿足三角不等式，所以不是距離。若某個 $y$ 有 $p_y\gt0$ 但 $q_y=0$，KL 是無限大；模型若把機率給成 0 而事情真的發生，就會被重罰。</dd></dl></div>
+<table class="stack"><thead><tr><th>比較</th><th>MLE</th><th>MAP</th></tr></thead><tbody>
+<tr><td>最大化什麼</td><td>$p(S\mid\theta)$</td><td>$p(S\mid\theta)p(\theta)$</td></tr><tr><td>對應的 ERM</td><td>無正則化</td><td>有正則化</td></tr><tr><td>先驗均勻時</td><td colspan="2">兩者相同</td></tr><tr><td>資料很多時</td><td colspan="2">先驗影響消失，兩者趨近</td></tr></tbody></table>
+<div class="eg"><b>例題　從高斯雜訊推出平方損失</b><ol>
+<li>假設 $y_i=\theta^\top x_i+\varepsilon_i$，$\varepsilon_i\sim\mathcal N(0,\sigma^2)$ 獨立。</li>
+<li>概似 $\prod_i\frac1{\sqrt{2\pi}\sigma}\exp\bigl(-\frac{(y_i-\theta^\top x_i)^2}{2\sigma^2}\bigr)$。</li>
+<li>取負對數：$\frac1{2\sigma^2}\sum_i(y_i-\theta^\top x_i)^2+\text{與 }\theta\text{ 無關的常數}$。</li>
+<li>最小化它就是最小平方法。雜訊若改成 Laplace 分布，同樣的步驟會得到絕對損失。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>MAP 是後驗分布的最高點（眾數），不是後驗平均，也不是整個後驗分布。另外熵的底數只影響單位：講義算決策樹與 logistic surrogate 用 $\log_2$，算 softmax loss 用自然對數，計算題要先看清楚。</p></div>
+<h4>練習</h4>
+<details><summary>$p=(1,0)$、$q=(0.8,0.2)$，交叉熵與 KL 各是多少（自然對數）？</summary><div>$H(p)=0$（約定 $0\log0=0$），所以兩者相等，都是 $-\ln0.8\approx0.223$。one-hot 標籤下，交叉熵就是正確類別機率的負對數。</div></details>
+<details><summary>Beta$(1,1)$ 先驗的 MAP 和 MLE 有什麼關係？</summary><div>Beta$(1,1)$ 是均勻分布，對 $\theta$ 是常數，所以 MAP 等於 MLE。</div></details>
+</section>
+</section>

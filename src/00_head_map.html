@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AIML 考前複習講義</title>
+<meta name="claude:search" content="Traditional Chinese exam revision notes for a machine learning course, lectures 1 to 3: foundations of learning, regularization, kernels and convex optimization, and classification. Has a maths primer, derivations, worked examples, practice questions, interactive charts, and a multiple-choice mock exam with instant scoring. Each method has a chart from a classic dataset (Iris, Digits, Wine, Challenger) and a scikit-learn parameter table. Extra topics: XGBoost, Adam, SHAP, double descent. White page with blue for bias and red for variance. Like a study guide or course reader.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* 色彩語意固定：--b 藍=bias/近似誤差、--r 紅=variance/估計誤差、--g 綠=雜訊與第三類。新增講義請沿用。 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171c);--ink:light-dark(#15171c,#eceef2);--soft:light-dark(#565c68,#a9afbb);--rule:light-dark(#d5d9e0,#353a45);--pane:light-dark(#f1f3f6,#1f232b);--b:light-dark(#2a5bd7,#5b8af5);--r:light-dark(#d8432b,#f0624a);--g:light-dark(#12917f,#1fa58f);--link:light-dark(#1f49b6,#8fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16.5px/1.8 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}p{margin:.7em 0}ul,ol{padding-left:1.4em}li{margin:.3em 0}
+h1,h2,h3,h4,h5{line-height:1.25;margin:0;text-wrap:balance}
+.scroll,pre{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.6;margin:14px 0}th,td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--rule)}th{font-weight:700;border-bottom:2px solid var(--ink)}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:3px 0;margin:.8em 0}.katex{font-size:1.08em}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.6em;margin-inline-start:-7em;font-weight:700}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+header{padding:clamp(24px,4vw,48px) clamp(16px,5vw,56px) 0;max-width:1160px;margin:auto}
+header h1{font-weight:900;font-size:clamp(32px,5vw,52px);line-height:1.08}
+header p{font-size:17px}
+#f-hero{margin:0}#f-hero>svg{display:block;width:100%}
+.heroctl{padding:10px clamp(16px,5vw,56px) 0;max-width:1160px;margin:auto}
+.rng{display:grid;grid-template-columns:minmax(8em,auto) minmax(0,1fr) 6.2em;gap:12px;align-items:center;min-height:44px;font-size:15px;font-weight:500}.rng input{width:100%;height:44px;margin:0;accent-color:var(--b)}.rng output{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+@media(max-width:520px){.rng{grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.rng input{grid-column:1/-1;grid-row:2;height:36px}}
+.read{background:var(--pane);padding:10px 14px;margin:8px 0;font-size:15px;line-height:1.65;font-variant-numeric:tabular-nums}
+svg text{font:500 13px "Noto Sans TC",system-ui,sans-serif;fill:var(--ink)}svg .s{fill:var(--soft);font-weight:400}svg .ax{stroke:var(--rule);stroke-width:1;fill:none}
+</style>
+<header>
+<h1>AIML 考前複習：Lecture 01–03</h1>
+<p>三講其實只在做一件事：把學出來的模型和「理論上最好的模型」之間的差距壓小。這個差距叫超額風險（excess risk）。Lecture 01 把它拆成兩塊，Lecture 02 教你怎麼用正則化與最佳化去壓它，Lecture 03 把同一套想法搬到分類。下圖是這件事的示意：拖動滑桿，看兩塊誤差怎麼互相拉扯。</p>
+</header>
+<div class="heroctl"><label class="rng"><span>模型複雜度</span><input type="range" id="hero-c" min="0" max="100" value="22"><output id="hero-o"></output></label></div>
+<figure id="f-hero"><svg role="img" aria-label="總風險等於雜訊、近似誤差與估計誤差的堆疊，隨模型複雜度變化（示意圖）"></svg></figure>
+
+<style>
+#toc{background:var(--ink);color:var(--bg)}#toc .in{display:flex;gap:2px;overflow-x:auto;padding:0 clamp(12px,5vw,56px);max-width:1160px;margin:auto}#toc a{flex:none;color:inherit;text-decoration:none;padding:11px 12px;font-size:15px;font-weight:700;min-height:44px}#toc a:hover,#toc a.on{background:var(--b);color:light-dark(#fff,#15171c)}
+@media(min-width:900px){#toc{position:sticky;top:0;z-index:9}}
+main{max-width:1160px;margin:auto;padding:0 clamp(16px,5vw,56px) 80px}
+.lec{padding-top:56px}.lec>h2{font-weight:900;font-size:clamp(30px,4.4vw,46px);line-height:1.1;margin-bottom:14px}
+.lead p{font-size:17px}
+.sub{display:flex;flex-wrap:wrap;gap:4px 18px;margin:16px 0 0;padding:12px 0;border-block:1px solid var(--rule);font-size:15px}.sub a{padding:4px 0}
+.u{padding-top:52px}.u>h3{font-size:clamp(23px,2.9vw,31px);font-weight:900;padding-top:12px;border-top:4px solid var(--ink)}
+.u h4{font-size:19px;margin:34px 0 4px}
+.key{background:var(--pane);padding:16px 20px;margin:18px 0}.key h5{font-size:18px;font-weight:900;margin-bottom:6px}.key dl{margin:0;display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:2px 14px}.key dt{font-weight:700;color:var(--b);font-size:15px;line-height:1.95}.key dd{margin:0 0 6px}.key dd>p:first-child{margin-top:0}
+@media(max-width:600px){.key{padding:14px}.key dl{grid-template-columns:minmax(0,1fr)}}
+.eg{border:1.5px solid var(--ink);padding:14px 20px;margin:18px 0}.eg>b:first-child{font-size:17px}
+.trap{background:light-dark(#fdeeea,#2f1f1d);padding:12px 20px;margin:18px 0}
+details{border-bottom:1px solid var(--rule)}details summary{cursor:pointer;padding:11px 0;min-height:44px;font-weight:500}details summary .katex{font-weight:400}details>div{padding:0 0 12px 1.2em}
+.x{display:inline-block;font-size:13px;line-height:1.4;font-weight:700;color:var(--g);border:1.5px solid var(--g);padding:0 6px;margin-right:4px}
+.fig{margin:22px 0;border-top:3px solid var(--b);padding-top:10px}.fig>b{font-size:17px}.fig>svg{display:block;width:100%;margin-top:6px;touch-action:pan-y}.fig figcaption{font-size:15px;color:var(--soft);line-height:1.7}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.btns button,.btns select{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);font-weight:700;font-size:15px;cursor:pointer;border-radius:0}.btns button[aria-pressed=true],.btns button.go{background:var(--ink);color:var(--bg)}
+.map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:20px 0}.map>div{padding:18px 20px;color:#fff}.map>div:nth-child(1){background:#234fbd}.map>div:nth-child(2){background:#b93620}.map>div:nth-child(3){background:#0c6f61}.map h4{font-size:21px;margin:0 0 6px}.map p{font-size:15px;line-height:1.7;margin:.5em 0}.map a{color:#fff}
+@media(max-width:820px){.map{grid-template-columns:minmax(0,1fr)}}
+</style>
+<nav id="toc" aria-label="講次"><div class="in"></div></nav>
+<main>
+
+<section class="lec" id="map" data-nav="課程地圖">
+<h2>課程地圖：一條式子串起三講</h2>
+<div class="lead">
+<p>先記住這條式子，它是整門課的骨架。把學到的模型記成 $f_S$（下標 $S$ 提醒你：它是由訓練資料 $S$ 決定的），理論上最好的風險記成 $R^*$，那麼</p>
+$$\underbrace{R(f_S)-R^*}_{\text{超額風險}}=\underbrace{R^*_{\mathcal H}-R^*}_{\text{近似誤差}}+\underbrace{R(f_S)-R^*_{\mathcal H}}_{\text{估計誤差}}$$
+$$R(f_S)-R^*_{\mathcal H}\le2\sup_{f\in\mathcal H}\bigl|R(f)-\hat R_S(f)\bigr|+\varepsilon_{\text{opt}}$$
+<p>近似誤差（approximation error）來自你挑的函數家族太小；估計誤差（estimation error）來自資料有限；$\varepsilon_{\text{opt}}$ 則是最佳化沒有走到底留下的誤差。三講裡出現的每一個工具，都可以問同一個問題：它在壓哪一塊？</p>
+</div>
+<div class="map">
+<div><h4>L01 學習基礎</h4><p>先定義「好」是什麼（loss、risk），算出理論上限（Bayes predictor），再把差距拆開（bias–variance），最後證明資料夠多時學得會（PAC）。</p><p>代表模型：<a href="#u14">k-NN</a>、<a href="#u17">線性迴歸</a></p></div>
+<div><h4>L02 正則化、核、最佳化</h4><p>L01 告訴你模型太複雜會過擬合。這一講用懲罰項控制複雜度，用核把線性模型變彎，再用梯度下降和 KKT 真的把解算出來。</p><p>代表模型：<a href="#u22">ridge、Lasso</a>、<a href="#u23">kernel ridge</a></p></div>
+<div><h4>L03 分類</h4><p>標籤變成離散的，0–1 loss 又不能微分，於是找凸的替身（surrogate）。SVM 用到 L02 的核和 KKT，boosting 其實就是座標下降。</p><p>代表模型：<a href="#u33">SVM</a>、<a href="#u34">決策樹</a>、<a href="#u35">隨機森林與 boosting</a></p></div>
+</div>
+<h4>每個方法站在哪個位置</h4>
+<p>下表把課內所有方法放在同一把尺上比：它用哪個函數家族、最小化什麼、靠什麼控制複雜度、怎麼求解。由上往下讀，模型大致是從「不必訓練」走到「線性」、「核方法」、再到「樹與集成」。同一欄往下比較，就能回答多數「兩者差在哪」的選擇題。</p>
+<table class="stack"><thead><tr><th>方法</th><th>函數家族</th><th>損失</th><th>複雜度的旋鈕</th><th>怎麼求解</th></tr></thead><tbody>
+<tr><td><a href="#u14">k-NN</a></td><td>局部平均，無參數</td><td>無顯式訓練</td><td>$k$ 越大越平滑</td><td>預測時才搜尋，$O(md)$</td></tr>
+<tr><td><a href="#u17">OLS</a></td><td>線性</td><td>平方</td><td>特徵數 $d$</td><td>閉式解或 GD</td></tr>
+<tr><td><a href="#u22">Ridge</a></td><td>線性</td><td>平方</td><td>$\lambda\lVert\theta\rVert_2^2$，縮小</td><td>閉式解或 GD</td></tr>
+<tr><td><a href="#u22">Lasso</a></td><td>線性，稀疏</td><td>平方</td><td>$\lambda\lVert\theta\rVert_1$，歸零</td><td>座標下降、近端梯度</td></tr>
+<tr><td><a href="#u23">Kernel ridge</a></td><td>RKHS，可無限維</td><td>平方</td><td>$\lambda$ 與核寬 $\sigma$</td><td>$m\times m$ 閉式解</td></tr>
+<tr><td><a href="#u33">SVM</a></td><td>線性或 RKHS</td><td>hinge</td><td>$C$ 越小越正則</td><td>對偶 QP</td></tr>
+<tr><td><a href="#u34">決策樹</a></td><td>分段常數（矩形）</td><td>不純度</td><td>深度、剪枝 $\lambda$</td><td>貪婪分裂</td></tr>
+<tr><td><a href="#u35">隨機森林</a></td><td>深樹的平均</td><td>同決策樹</td><td>抽樣與隨機特徵，壓變異</td><td>平行訓練</td></tr>
+<tr><td><a href="#u35">Boosting</a></td><td>淺樹的加權和</td><td>指數或任意可微凸</td><td>輪數 $T$、深度、$\nu$</td><td>依序，貪婪座標下降</td></tr>
+<tr><td><a href="#u35x">XGBoost</a> <span class="x">補充</span></td><td>淺樹的加權和</td><td>任意二階可微凸</td><td>葉值 $\lambda$、葉子費用 $\gamma$、$\eta$</td><td>二階近似加貪婪分裂</td></tr>
+<tr><td><a href="#u36">Softmax 迴歸</a></td><td>線性分數</td><td>交叉熵</td><td>加 $\ell_2$ 懲罰</td><td>GD</td></tr>
+</tbody></table>
+<h4>學習的種類：這門課站在哪</h4>
+<p>L01 開頭列了幾種學習型態。差別不在演算法，而在「你手上有什麼資訊」。監督式學習（supervised learning）每筆資料都有正確答案 $y$；非監督式學習（unsupervised learning）只有輸入，要自己找結構；生成模型（generative modelling）的目標則是能抽出新樣本。前三講全部是監督式，因為它的理論最完整，也是其他型態的決策基礎。</p>
+<table class="stack"><thead><tr><th>型態</th><th>手上的資料</th><th>想得到什麼</th><th>例子</th></tr></thead><tbody>
+<tr><td>監督式</td><td>$(x_i,y_i)$</td><td>預測函數 $f:\mathcal X\to\mathcal Y$</td><td>分類（$\mathcal Y$ 有限）、迴歸（$\mathcal Y=\mathbb R$）</td></tr>
+<tr><td>非監督式</td><td>只有 $x_i$</td><td>資料的結構</td><td>密度估計、分群、PCA</td></tr>
+<tr><td>半監督與主動</td><td>少量標籤，大量無標籤</td><td>省標籤的預測函數</td><td>主動學習由學習者挑要標哪一點</td></tr>
+<tr><td>線上學習</td><td>資料依序到達</td><td>邊看邊預測</td><td>串流預測</td></tr>
+<tr><td>強化學習</td><td>行動會影響未來資料，回饋延遲</td><td>好的行動策略</td><td>沒有 i.i.d. 資料</td></tr>
+<tr><td>生成模型</td><td>樣本</td><td>能抽樣的分布</td><td>擴散模型、語言模型</td></tr>
+</tbody></table>
+<h4>怎麼用這份講義</h4>
+<p>時間充裕就照順序讀：數學基礎先把工具備齊，每一節再依「概念、推導、例題、陷阱、練習」走一遍。只剩一晚就讀每一節的灰底關鍵概念和紅底陷阱，然後直接做<a href="#exam">模擬考</a>，錯了再回頭。想多學一點再看<a href="#EX">講義外補充</a>（logistic 迴歸、不平衡資料、Adam、調參與解釋、double descent），那章考試優先順序低。標 <span class="x">補充</span> 的內容講義沒有明寫，是為了補齊推導或回答常見疑問；其餘都對得到講義。</p>
+</section>

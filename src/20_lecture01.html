@@ -1,0 +1,247 @@
+
+<section class="lec" id="L1" data-nav="L01 學習基礎">
+<h2>Lecture 01　學習基礎</h2>
+<div class="lead"><p>傳統建模由專家寫下公式，例如牛頓定律，參數很少。機器學習反過來，讓資料決定函數長什麼樣。這樣做的代價是：背下訓練資料很容易，但毫無用處，真正要的是在沒看過的資料上也準，也就是泛化（generalization）。這一講先定義什麼叫準，再問最準能多準，最後證明要多少資料才接近得了。</p></div>
+
+<section class="u" id="u11"><h3>1.1　學習的框架：資料、損失、風險</h3>
+<p>想像你在醫院做疾病預測。手上有 $m$ 位過去病人的檢驗值 $x_i$ 和診斷 $y_i$，要替下一位病人做判斷。要把這件事變成數學，得講清楚三件事：資料從哪來、預測錯了要付多少代價、平均要付多少代價。這三件事分別是分布、損失和風險，後面每一節都建立在上面。</p>
+<p>課程假設訓練資料 $S=((x_1,y_1),\dots,(x_m,y_m))$ 是從同一個未知分布 $\mathcal D$ 獨立抽出來的（i.i.d.），未來的資料也來自同一個 $\mathcal D$。學習演算法（learning algorithm）$\mathcal A$ 是一個「吃資料、吐函數」的映射：$f_S=\mathcal A(S)$。因為 $S$ 是隨機的，$f_S$ 這個函數本身也是隨機的，這一點是整講最容易忽略、也最重要的觀念。</p>
+<div class="key"><h5>損失函數（loss function）</h5><dl>
+<dt>定義</dt><dd>$\ell(\hat y,y)\ge0$：真值是 $y$、預測是 $\hat y$ 時付出的代價。分類時預測常是實數分數 $\hat y=f(x)$，標籤 $y\in\{-1,+1\}$，用 margin $u=y\hat y$ 判斷：$u\gt0$ 代表正負號對。</dd>
+<dt>推導</dt><dd>Huber loss 怎麼來的：小誤差想要平方（平滑），大誤差想要線性（不怕離群值）。設小誤差段是 $\frac12r^2$，在 $r=\delta$ 處值為 $\frac12\delta^2$、斜率為 $\delta$。要讓直線段平滑接上，斜率必須是 $\delta$，截距由連續性決定：$\delta|r|-\frac12\delta^2$。</dd>
+<dt>影響</dt><dd>損失決定模型在意什麼。平方損失會被離群值拉走，絕對損失抗離群，不對稱損失讓模型偏向保守。凸（convex）讓最小值好找，可微讓梯度可用，Lipschitz 讓單一資料點的影響有上限。</dd>
+<dt>數值例</dt><dd>殘差 $r=5$、$\delta=1$：平方損失 $25$，絕對損失 $5$，Huber $1\cdot5-0.5=4.5$，$\varepsilon$-insensitive（$\varepsilon=1$）$4$。</dd>
+<dt>失效</dt><dd>0–1 loss 最貼近分類目標，但不連續、非凸，梯度幾乎處處為 0，無法直接最佳化。所以要用凸的替身，細節在 <a href="#u32">3.2</a>。</dd></dl></div>
+<figure class="fig" id="f-loss"><b>損失函數比較：移動橫軸看每個損失罰多少</b>
+<div class="btns"><button id="loss-c" aria-pressed="true">分類（margin）</button><button id="loss-r" aria-pressed="false">迴歸（殘差）</button></div>
+<label class="rng"><span>橫軸位置</span><input type="range" id="loss-u" min="-300" max="300" value="-80"><output id="loss-o"></output></label>
+<svg role="img" aria-label="損失函數曲線"></svg><p class="read" id="loss-t"></p>
+<figcaption>分類模式：三條替身都壓在 0–1 loss 之上，所以替身風險是錯誤率的上界。hinge 在 $u\ge1$ 之後完全不罰，logistic 與 exponential 永遠還有一點點損失。迴歸模式取 $\delta=1$、$\varepsilon=1$。</figcaption></figure>
+<div class="key"><h5>風險（risk）與經驗風險（empirical risk）</h5><dl>
+<dt>定義</dt><dd>$R(f)=\mathbb E_{(x,y)\sim\mathcal D}[\ell(f(x),y)]$ 是對未來資料的平均損失，看不到。$\hat R_S(f)=\frac1m\sum_{i=1}^m\ell(f(x_i),y_i)$ 是訓練資料上的平均損失，算得出來。</dd>
+<dt>推導</dt><dd>若 $f$ 和 $S$ 無關，由期望的線性，$\mathbb E_S[\hat R_S(f)]=\frac1m\sum_i\mathbb E[\ell(f(x_i),y_i)]=R(f)$，是無偏的。再套 <a href="#m5">Hoeffding</a>（損失在 $[0,M]$）：以至少 $1-\delta$ 的機率 $|\hat R_S(f)-R(f)|\le M\sqrt{\log(2/\delta)/(2m)}$。</dd>
+<dt>影響</dt><dd>在獨立的測試集上算出的誤差可以相信，誤差量級 $1/\sqrt m$。0–1 loss 的風險就是錯誤率，平方損失的風險就是 MSE。</dd>
+<dt>數值例</dt><dd>測試集 $m=1000$、$\delta=0.05$、0–1 loss：$\sqrt{\ln40/2000}\approx0.043$。測得 12% 錯誤率時，真實錯誤率以 95% 把握落在 $12\%\pm4.3\%$。</dd>
+<dt>失效</dt><dd>對學出來的 $f_S$ 不成立。$f_S$ 是看著 $S$ 挑的，$\hat R_S(f_S)$ 通常過度樂觀，這叫最佳化偏誤（optimisation bias）。</dd></dl></div>
+<div class="eg"><b>例題　背答案的模型</b><ol>
+<li>輸入是連續分布，標籤 $y\in\{0,1\}$，$\mathbb P(y=1)=0.3$。定義 $f_S(x)=y_i$（若 $x=x_i$），其他情況輸出 0。</li>
+<li>訓練誤差：每個 $x_i$ 都查得到，$\hat R_S(f_S)=0$。</li>
+<li>測試誤差：新的 $x$ 幾乎不可能和任何 $x_i$ 完全相同，所以永遠輸出 0，$R(f_S)=\mathbb P(y=1)=0.3$。</li>
+<li>結論：$\mathbb E[\hat R_S(f_S)]=0\ne0.3$。訓練誤差完美，卻什麼都沒學到。</li></ol><p>補救有兩條路：控制整個家族的偏差（<a href="#u16">uniform convergence</a>），或拿沒看過的資料評估（<a href="#u15">validation</a>）。</p></div>
+<div class="trap"><b>常見陷阱</b><p>「經驗風險是真實風險的無偏估計」這句話只對事先固定的 $f$ 成立，選擇題很愛把條件拿掉。另外要分清楚：$R$ 是固定的函數，隨機的是代進去的 $f_S$，所以 $R(f_S)$ 是隨機變數。</p></div>
+<h4>練習</h4>
+<details><summary>資料是乾淨的高斯雜訊，但偶爾有儀器壞掉的極端值，該選哪個損失？</summary><div>Huber。它對小誤差保留平方損失的平滑與效率，對極端值只有線性懲罰。純平方會被拉走；絕對損失也抗離群，但在 0 不可微。</div></details>
+<details><summary>hinge、logistic、exponential 哪一個不是 Lipschitz？後果是什麼？</summary><div>exponential。$e^{-u}$ 在 $u\to-\infty$ 時斜率無上限，標錯的資料點會得到爆炸性的權重，所以 AdaBoost 對標籤雜訊敏感。</div></details>
+</section>
+
+<section class="u" id="u12"><h3>1.2　Bayes predictor：理論上最好能多好</h3>
+<p>有了風險，自然會問：如果老天直接告訴你分布 $\mathcal D$，最好的預測是什麼？答案叫 Bayes predictor。它在現實中算不出來，但它是一把尺，讓我們能說「這個模型離最好還差多少」。它也順便說明了一件事：即使知道一切，錯誤率也未必是零，因為同樣的 $x$ 可能對應不同的 $y$。</p>
+<div class="key"><h5>Bayes predictor 與 Bayes risk</h5><dl>
+<dt>定義</dt><dd>條件風險 $r(\hat y\mid x)=\mathbb E[\ell(\hat y,y)\mid x]$，是在 $x$ 這一點預測 $\hat y$ 的平均代價。$f^*(x)\in\arg\min_{\hat y}r(\hat y\mid x)$，$R^*=\inf_fR(f)=\mathbb E_x[\inf_{\hat y}r(\hat y\mid x)]$。</dd>
+<dt>推導</dt><dd>塔性質給 $R(f)=\mathbb E_x[r(f(x)\mid x)]$。積分裡每一點只跟 $f(x)$ 一個值有關，可以逐點最小化。對任何 $f$，$R(f)-R(f^*)=\mathbb E_x[r(f(x)\mid x)-\min_{\hat y}r(\hat y\mid x)]\ge0$。</dd>
+<dt>影響</dt><dd>超額風險 $R(f)-R^*\ge0$ 成為所有理論的目標量。$R^*$ 是雜訊造成的底線，換模型或加資料都壓不下去。</dd>
+<dt>數值例</dt><dd>見下方例題，$R^*=0.18$。</dd>
+<dt>前提</dt><dd>$f^*$ 隨損失而變：換損失就換答案。它不一定唯一（平手時），而且 $R^*$ 一般大於 0，只有標籤由 $x$ 完全決定時才是 0。</dd></dl></div>
+<h4>推導：三種損失的 Bayes predictor</h4>
+<p>二元分類定義迴歸函數（regression function）$\eta(x)=\mathbb P(y=1\mid x)$，名字有「迴歸」但它是一個機率。</p>
+<p>0–1 loss：預測 1 的代價是「其實是 0」的機率，$r(1\mid x)=1-\eta$；預測 0 的代價是 $r(0\mid x)=\eta$。選小的，得 $f^*(x)=\mathbf 1_{\eta(x)\ge1/2}$，$R^*=\mathbb E[\min\{\eta,1-\eta\}]\le\frac12$。</p>
+<p>成本敏感損失（漏診代價 $c_{FN}$、誤報代價 $c_{FP}$）：$r(1\mid x)=c_{FP}(1-\eta)$，$r(0\mid x)=c_{FN}\eta$。當 $c_{FP}(1-\eta)\le c_{FN}\eta$ 時該預測 1，整理得</p>
+$$f^*(x)=\mathbf 1_{\eta(x)\ge\tau},\qquad\tau=\frac{c_{FP}}{c_{FP}+c_{FN}}$$
+<p>平方損失：用 <a href="#m4">M4 的加減項技巧</a>，$\mathbb E[(\hat y-y)^2\mid x]=\operatorname{Var}(y\mid x)+(\hat y-\mathbb E[y\mid x])^2$，所以 $f^*(x)=\mathbb E[y\mid x]$、$R^*=\mathbb E[\operatorname{Var}(y\mid x)]$，而且超額風險剛好是距離平方 $R(f)-R^*=\mathbb E[(f(x)-f^*(x))^2]$。絕對損失：對 $\hat y$ 微分得 $\mathbb P(y\lt\hat y\mid x)-\mathbb P(y\gt\hat y\mid x)$，左右機率平衡處是條件中位數。</p>
+<figure class="fig" id="f-bayes"><b>成本只移動門檻，不改變 $\eta(x)$</b>
+<label class="rng"><span>$c_{FN}:c_{FP}$</span><input type="range" id="bay-c" min="-20" max="20" value="6"><output id="bay-o"></output></label>
+<svg role="img" aria-label="迴歸函數與決策門檻"></svg><p class="read" id="bay-r"></p>
+<figcaption>假設 $x\sim U[0,1]$。漏診越貴，門檻 $\tau$ 越低，被標成陽性的範圍越大：漏診率下降，誤報率上升。先估機率、再訂門檻，兩件事可以分開做。</figcaption></figure>
+<div class="eg"><b>例題　三種病人</b><p>病人類型 A、B、C 的比例為 $0.5,0.3,0.2$，患病機率 $\eta=0.9,0.4,0.05$。</p><ol>
+<li>0–1 loss：A 預測 1，B 與 C 預測 0。$R^*=0.5(0.1)+0.3(0.4)+0.2(0.05)=0.05+0.12+0.01=0.18$。</li>
+<li>改成 $c_{FN}=4,c_{FP}=1$：$\tau=1/5=0.2$，B 的 $0.4\ge0.2$，改判 1。</li>
+<li>新的最小成本：A $0.5\cdot1\cdot0.1=0.05$；B $0.3\cdot1\cdot0.6=0.18$；C $0.2\cdot4\cdot0.05=0.04$，合計 $0.27$。</li>
+<li>若還用門檻 $\frac12$，B 的成本變成 $0.3\cdot4\cdot0.4=0.48$，合計 $0.57$，貴了一倍多。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>$\tau$ 的分子是 $c_{FP}$，不是 $c_{FN}$。用直覺檢查：漏診非常貴時應該寧可錯抓，門檻要很低，所以大的 $c_{FN}$ 要在分母。講義的 $c_{FN}=100,c_{FP}=1$ 給 $\tau=1/101\approx1\%$。</p></div>
+<h4>練習</h4>
+<details><summary>收集更多資料能不能降低 $R^*$？加入新的特徵呢？</summary><div>更多資料不行，$R^*$ 由分布決定。加入有資訊的新特徵可以，因為那等於換了 $x$ 與分布，$y$ 給定新的 $x$ 後不確定性變小。</div></details>
+<details><summary>給定 $x$ 時 $y$ 取 $0,0,0,0,10$ 各 $1/5$，平方損失與絕對損失的最佳預測？</summary><div>平方損失取平均 $2$；絕對損失取中位數 $0$。這也示範了中位數抗離群。</div></details>
+</section>
+
+<section class="u" id="u13"><h3>1.3　兩種誤差分解：bias–variance 與 approximation–estimation</h3>
+<p>現在知道最好的是 $f^*$，也知道手上的 $f_S$ 比它差。下一個問題是差在哪裡，因為不同病因要用不同的藥。模型太笨要換大模型，資料太少要加資料或正則化，搞錯方向只會更糟。課程給了兩種拆法，看起來像，切的刀口其實不同，考試常要你分辨。</p>
+<div class="key"><h5>偏差–變異分解（bias–variance decomposition）</h5><dl>
+<dt>定義</dt><dd>平方損失下，令平均預測 $\bar f(x)=\mathbb E_S[f_S(x)]$（想像重抽無限多次訓練資料，把學到的函數平均）：
+$$\mathbb E_S[R(f_S)]=\underbrace{R^*}_{\text{雜訊}}+\underbrace{\mathbb E_x[(\bar f(x)-f^*(x))^2]}_{\text{bias}^2}+\underbrace{\mathbb E_x[\operatorname{Var}_S(f_S(x))]}_{\text{variance}}$$</dd>
+<dt>推導</dt><dd>由 1.2，$R(f_S)-R^*=\mathbb E_x[(f_S-f^*)^2]$。寫 $f_S-f^*=(f_S-\bar f)+(\bar f-f^*)$，平方後對 $S$ 取期望。交叉項 $2(\bar f-f^*)\,\mathbb E_S[f_S-\bar f]=0$，因為 $\bar f$ 就是 $f_S$ 的平均。</dd>
+<dt>影響</dt><dd>偏差是「平均而言瞄歪了多少」，變異是「每次換資料抖動多少」。模型變複雜，偏差降、變異升。集成方法就是針對性治療：bagging 壓變異，boosting 壓偏差。</dd>
+<dt>數值例</dt><dd>某點真值 $1.5$，四份訓練資料給的預測是 $1.0,1.2,1.4,1.2$。平均 $1.2$，$\text{bias}^2=0.09$，變異 $=(0.04+0+0.04+0)/4=0.02$，合計 $0.11$。直接算平均平方誤差 $(0.25+0.09+0.01+0.09)/4=0.11$，相符。</dd>
+<dt>前提</dt><dd>這個漂亮的加法分解只對平方損失成立，0–1 loss 沒有同樣的公式。現實中只有一份 $S$，bias 和 variance 不能直接觀察。</dd></dl></div>
+<div class="key"><h5>近似–估計分解（approximation–estimation decomposition）</h5><dl>
+<dt>定義</dt><dd>$R^*_{\mathcal H}=\inf_{f\in\mathcal H}R(f)$ 是家族 $\mathcal H$ 裡最好的風險。$R(f_S)-R^*=\bigl(R(f_S)-R^*_{\mathcal H}\bigr)+\bigl(R^*_{\mathcal H}-R^*\bigr)$，前者是估計誤差，後者是近似誤差。</dd>
+<dt>推導</dt><dd>就是減一個加一個 $R^*_{\mathcal H}$。有用的是對估計誤差的上界。對任何 $g\in\mathcal H$ 插入兩項：
+$$R(f_S)-R(g)=[R-\hat R_S](f_S)+[\hat R_S(f_S)-\hat R_S(g)]+[\hat R_S-R](g)$$
+第一、三項各不超過 $\sup_{\mathcal H}|R-\hat R_S|$，中間項不超過最佳化誤差 $\varepsilon_{\text{opt}}$。</dd>
+<dt>影響</dt><dd>找餐廳的比喻：你只搜一條街。這條街最好的餐廳比全市最好的差多少，是近似誤差；你挑的比這條街最好的差多少，是估計誤差。街越大，前者越小、後者越大。</dd>
+<dt>數值例</dt><dd>$R^*=0.05$、$R^*_{\mathcal H}=0.08$、$R(f_S)=0.12$：近似誤差 $0.03$，估計誤差 $0.04$，超額風險 $0.07$。</dd>
+<dt>前提</dt><dd>適用於任何損失，不限平方。近似誤差與資料無關；若 $f^*\in\mathcal H$ 就是 0。</dd></dl></div>
+<figure class="fig" id="f-bv"><b>多項式次數與 bias–variance</b>
+<label class="rng"><span>次數 $k$</span><input type="range" id="bv-k" min="0" max="10" value="1"><output id="bv-ko"></output></label>
+<label class="rng"><span>雜訊 $\sigma$</span><input type="range" id="bv-s" min="5" max="60" value="30"><output id="bv-so"></output></label>
+<label class="rng"><span>樣本數 $m$</span><input type="range" id="bv-m" min="12" max="60" value="15"><output id="bv-mo"></output></label>
+<svg role="img" aria-label="多份訓練資料的擬合，以及偏差平方與變異隨次數變化"></svg><p class="read" id="bv-r"></p>
+<figcaption>擬合圖中，每條細紅線是一份新的訓練資料擬合出來的曲線，粗藍線是它們的平均 $\bar f$，虛線是真實函數。藍線離虛線多遠就是偏差，紅線散得多開就是變異。誤差圖用公式精確算出，不是模擬。試試把 $\sigma$ 調小或 $m$ 調大：雜訊的威脅變小，能負擔更複雜的模型，最佳次數會往右移。</figcaption></figure>
+<h4>兩種分解的對照</h4>
+<p>兩者都在拆同一個超額風險，但參考點不同。近似誤差拿的是「家族裡最好的函數」，偏差拿的是「演算法的平均輸出」。加了很強的正則化時，家族沒變、近似誤差不變，但平均輸出被拉向 0，偏差變大。所以偏差和近似誤差不是同一個東西。</p>
+<table class="stack"><thead><tr><th>比較</th><th>bias–variance</th><th>approximation–estimation</th></tr></thead><tbody>
+<tr><td>參考點</td><td>平均預測 $\bar f$</td><td>家族最佳 $f^*_{\mathcal H}$</td></tr><tr><td>適用損失</td><td>平方損失</td><td>任何損失</td></tr><tr><td>對資料取平均？</td><td>是，拆的是期望風險</td><td>否，對每個 $f\in\mathcal H$ 都成立</td></tr><tr><td>描述的是</td><td>學習演算法</td><td>函數家族加上選中的那個函數</td></tr></tbody></table>
+<div class="eg"><b>例題　從誤差數字判斷病因</b><p>已知人類水準（接近 $R^*$）錯誤率約 5%。</p><ol>
+<li>模型甲：訓練 18%、驗證 19%。兩者都高而且接近，是欠擬合（underfitting），偏差主導。該換更大的模型或更好的特徵，加資料幫助不大。</li>
+<li>模型乙：訓練 1%、驗證 16%。差距大，是過擬合（overfitting），變異主導。該加資料、加正則化或縮小模型。</li>
+<li>模型丙：訓練 5%、驗證 6.5%。已接近底線，剩下的多半是雜訊。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>訓練誤差隨複雜度單調下降，測試誤差才是先降後升，看圖題要先認清哪一條是哪一條。另外「加資料」主要降低變異，降不了近似誤差：用直線去擬合拋物線，給你一百萬筆還是直線。</p></div>
+<h4>練習</h4>
+<details><summary>把 $\mathcal H_1$ 擴大成 $\mathcal H_2\supset\mathcal H_1$，近似誤差與估計誤差如何變化？</summary><div>近似誤差不增（在更大的集合取下確界），估計誤差通常增加（要從更多候選者裡分辨）。</div></details>
+<details><summary>k-NN 的 $k$ 變大時，bias 和 variance 各往哪走？</summary><div>平均更多鄰居，變異下降；但納入較遠的點，偏差上升。所以 k-NN 的複雜度是隨 $k$ 變小而變大。</div></details>
+</section>
+
+<section class="u" id="u14"><h3>1.4　k 最近鄰與維度災難</h3>
+<p>理論講了三節，該有一個能動的模型了。最直接的想法是：Bayes predictor 要看 $x$ 附近的標籤分布，那就真的去看附近的資料。這就是 k 最近鄰（k-nearest neighbours, k-NN）。它不需要訓練，也不假設任何函數形狀，正好用來觀察上一節的偏差與變異；它在高維度的失敗，則說明了為什麼後面需要線性模型這種有假設的方法。</p>
+<div class="key"><h5>k-NN 規則</h5><dl>
+<dt>定義</dt><dd>把訓練點依照到 $x$ 的距離排序，取最近的 $k$ 個 $\pi_1(x),\dots,\pi_k(x)$。分類用多數決，迴歸用平均 $f_S(x)=\frac1k\sum_{i=1}^ky_{\pi_i(x)}$。</dd>
+<dt>推導</dt><dd>它是在近似 $\eta(x)$。若鄰居的 $\eta$ 都接近 $\eta(x)$，則 $\frac1k\sum y_{\pi_i}$ 的期望約為 $\eta(x)$，變異約 $\eta(1-\eta)/k$。$k$ 大壓變異，但鄰居變遠，$\eta$ 不再相近，產生偏差。</dd>
+<dt>影響</dt><dd>$k=1$ 訓練誤差為 0（沒有重複輸入時），邊界是 Voronoi 圖，變異高。當 $k\to\infty$ 且 $k/m\to0$ 時，在 $\mathbb R^d$ 上對任何分布，風險都收斂到 Bayes risk，稱為 universally consistent。</dd>
+<dt>數值例</dt><dd>五個最近鄰的標籤依序為橘、藍、藍、橘、藍：$k=1$ 判橘，$k=5$ 以 3 比 2 判藍。</dd>
+<dt>失效</dt><dd>特徵尺度不一、維度高、資料量大到搜尋太慢（$O(md)$，且要存全部資料）。</dd></dl></div>
+<figure class="fig" id="f-knn"><b>決策邊界隨 $k$ 變化</b>
+<label class="rng"><span>鄰居數 $k$</span><input type="range" id="knn-k" min="0" max="12" value="0"><output id="knn-o"></output></label>
+<svg role="img" aria-label="k-NN 決策區域"></svg><p class="read" id="knn-r"></p>
+<figcaption>150 個訓練點，虛線是真正的 Bayes 邊界（15% 標籤雜訊，所以 Bayes risk 為 0.15）。$k=1$ 時每個雜訊點都圍出一座小島；$k$ 太大時邊界被抹平。</figcaption></figure>
+<h4>推導：1-NN 最差只差 Bayes 兩倍</h4>
+<p>講義的定理說：$\mathcal X=[0,1]^d$、$\eta$ 是 $L$-Lipschitz（輸入差一點，$\eta$ 最多差 $L$ 倍），則 $\mathbb E_S[R(f_S)]\le2R^*+4L\sqrt d\,m^{-1/(d+1)}$。證明的骨幹如下。令測試點的機率是 $\eta$，最近鄰的是 $\eta'=\eta+\Delta$。兩者標籤各自獨立抽出，不一致的機率是</p>
+$$\eta(1-\eta')+(1-\eta)\eta'=2\eta(1-\eta)+(1-2\eta)\Delta\le2\min\{\eta,1-\eta\}+|\Delta|$$
+<p>第一項對 $x$ 平均後是 $2R^*$。第二項 $|\Delta|\le L\lVert x-x_{\pi_1(x)}\rVert$，是鄰居有多遠。把 $[0,1]^d$ 切成小方格估計「格子裡有沒有別的點」，得到 $m^{-1/(d+1)}$ 的速度。這個速度就是維度災難。</p>
+<div class="key"><h5>維度災難（curse of dimensionality）</h5><dl>
+<dt>定義</dt><dd>距離集中：$x_0,\dots,x_m$ 在 $[0,1]^d$ 上均勻獨立時，$\mathbb E\lVert x_i-x_0\rVert^2=d/6$，而且 $\mathbb P\Bigl(\max_i\Bigl|\frac{\lVert x_i-x_0\rVert^2}{d/6}-1\Bigr|\ge\varepsilon\Bigr)\le2m\,e^{-\varepsilon^2d/18}$。</dd>
+<dt>推導</dt><dd>距離平方是 $d$ 個獨立項 $(x_{ij}-x_{0j})^2\in[0,1]$ 的和，每項期望 $2\operatorname{Var}(U[0,1])=2/12=1/6$。對每個 $i$ 用 Hoeffding（偏離量 $\varepsilon/6$，指數 $-2d\varepsilon^2/36$），再對 $i$ 用 union bound。</dd>
+<dt>影響</dt><dd>所有點到你的距離幾乎一樣，「最近」失去意義。要讓 1-NN 界的第二項小於 $\varepsilon$，需要 $m\gtrsim(L\sqrt d/\varepsilon)^{d+1}$，對維度是指數。</dd>
+<dt>數值例</dt><dd>$m^{-1/(d+1)}=0.1$ 時，$d=2$ 需要 $10^3$ 筆，$d=9$ 需要 $10^{10}$ 筆。</dd>
+<dt>失效</dt><dd>真正要緊的是資料的內在維度。圖片有上萬像素，但有效變化可能只有幾十維，k-NN 仍可能可用。</dd></dl></div>
+<figure class="fig" id="f-dim"><b>維度升高，最近與最遠的距離擠在一起</b>
+<label class="rng"><span>維度 $d$</span><input type="range" id="dim-d" min="0" max="30" value="3"><output id="dim-o"></output></label>
+<svg role="img" aria-label="距離分布直方圖"></svg><p class="read" id="dim-r"></p>
+<figcaption>400 個均勻隨機點到一個隨機點的距離，除以 $\sqrt{d/6}$。維度越高，直方圖越擠向 1。</figcaption></figure>
+<div class="eg"><b>例題　沒有標準化的 k-NN</b><ol>
+<li>特徵為年齡（歲）與年收入（元）。查詢點 $(30,\,500000)$。</li>
+<li>甲 $(31,\,502000)$：距離 $\sqrt{1^2+2000^2}\approx2000$。乙 $(70,\,500100)$：距離 $\sqrt{40^2+100^2}\approx107.7$。</li>
+<li>1-NN 選了 70 歲的乙，年齡差 40 歲完全被收入的尺度蓋掉。</li>
+<li>若訓練集標準差為年齡 $15$、收入 $200000$：甲 $\sqrt{0.067^2+0.01^2}\approx0.067$，乙 $\sqrt{2.667^2+0.0005^2}\approx2.67$，改選甲。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>k-NN「不用訓練」不代表便宜，成本全部移到預測時。還有，$k$ 越小模型越複雜，方向和多項式次數相反，看圖題很容易看反。</p></div>
+<h4>練習</h4>
+<details><summary>樣本數趨於無限時，1-NN 的風險會到 $R^*$ 嗎？</summary><div>不一定，只保證不超過 $2R^*$。要到 $R^*$ 需要 $k\to\infty$ 且 $k/m\to0$。例外是 $R^*=0$ 時，$2R^*=0$，1-NN 也會收斂到最佳。</div></details>
+<details><summary>$k=m$ 的 k-NN 分類器預測什麼？</summary><div>永遠預測訓練集的多數類別，和 $x$ 無關：變異最低，偏差最高。</div></details>
+</section>
+
+<section class="u" id="u15"><h3>1.5　ERM、模型選擇與前處理</h3>
+<p>k-NN 直接查資料，另一條更普遍的路是：先圈定一個函數家族，再挑訓練誤差最小的那個，這叫經驗風險最小化（empirical risk minimisation, ERM）。難處在家族裡有旋鈕，例如 $k$ 或多項式次數，而訓練誤差永遠偏愛最複雜的設定。所以這一節處理實務問題：旋鈕怎麼選，資料進模型前要做什麼，以及怎樣才不會騙到自己。</p>
+<div class="key"><h5>ERM 與容量控制</h5><dl>
+<dt>定義</dt><dd>$f_S^{\text{ERM}}\in\arg\min_{f\in\mathcal H}\hat R_S(f)$。參數化時寫 $\hat\theta\in\arg\min_\theta\frac1m\sum_i\ell(f_\theta(x_i),y_i)$。</dd>
+<dt>推導</dt><dd>真正想最小化 $R$，但看不到，就用無偏的 $\hat R_S$ 代替。由 1.3 的上界，只要 $\hat R_S$ 對整個家族都貼近 $R$，這個替代就合理。</dd>
+<dt>影響</dt><dd>OLS、Lasso、SVM、AdaBoost 全都可以看成某個損失的 ERM，差別在損失與懲罰。</dd>
+<dt>數值例</dt><dd>三個候選函數的訓練誤差 $0.10,0.08,0.12$，ERM 選第二個。若真實風險是 $0.11,0.15,0.12$，選到的其實最差，這就是過擬合。</dd>
+<dt>失效</dt><dd>$\mathcal H$ 太大時可以把訓練誤差壓到 0 卻不泛化，需要限制家族或加懲罰。</dd></dl></div>
+<div class="key"><h5>驗證集與 $V$ 折交叉驗證（cross-validation, CV）</h5><dl>
+<dt>定義</dt><dd>三份切法：訓練集（約 60%）配參數，驗證集（約 20%）選超參數，測試集（約 20%）最後只碰一次。$V$ 折 CV：把資料分成 $V$ 份，輪流留一份驗證，取平均；$V=m$ 稱留一法（leave-one-out, LOO）。</dd>
+<dt>推導</dt><dd>驗證集和訓練出的模型 $f_{S_1,k}$ 獨立，所以給定 $S_1$ 後可用 Hoeffding，再對 $K$ 個候選做 union bound。講義的版本：
+$$\mathbb P\Bigl[\exists k:\bigl|R(f_{S_1,k})-\hat R_{S_2}(f_{S_1,k})\bigr|\gt\varepsilon+\sqrt{\tfrac{\log k}{\alpha m}}\Bigr]\le4e^{-2\alpha m\varepsilon^2}$$
+其中 $\alpha m$ 是驗證集大小。關鍵是 $(a+b)^2\ge a^2+b^2$ 把 $\log k$ 分離出來，剩下 $\sum_k2/k^2=\pi^2/3\le4$。</dd>
+<dt>影響</dt><dd>代價只隨候選數的對數成長，試幾十組超參數通常還安全。$V=5$ 或 $10$ 是計算量與可靠度的折衷。</dd>
+<dt>數值例</dt><dd>5 折、20 組超參數，要訓練 $5\times20=100$ 次；選定後若用全部訓練資料重訓，共 $101$ 次。</dd>
+<dt>失效</dt><dd>選中者的驗證誤差仍偏樂觀，因為它是最小值，所以最後還要測試集。類別不平衡時要用分層（stratified）CV；資料不獨立（時間序列、同一病人多筆）時隨機切會洩漏。</dd></dl></div>
+<h4>前處理：進模型之前</h4>
+<p>前處理的共同目的是讓演算法看到有意義、尺度合理的數字。每一種方法都有自己的代價，下表把用途和風險並排。讀的時候注意最後一欄，選擇題多半從那裡出。</p>
+<table class="stack"><thead><tr><th>步驟</th><th>做法</th><th>什麼時候用</th><th>要小心</th></tr></thead><tbody>
+<tr><td>One-hot 編碼</td><td>$K$ 個類別變成 $K-1$ 個 0/1 欄，省略的是參考組</td><td>類別變數</td><td>有截距又放滿 $K$ 欄會完全共線，$X^\top X$ 不可逆</td></tr>
+<tr><td>標準化</td><td>$z=(x-\bar x)/s$</td><td>k-NN、正則化、GD</td><td>對離群值敏感，範圍無界</td></tr>
+<tr><td>Min–max</td><td>$z=\frac{x-\min}{\max-\min}$</td><td>需要 $[0,1]$ 範圍</td><td>對離群值更敏感；測試值可能超出 $[0,1]$</td></tr>
+<tr><td>補值</td><td>平均、中位數、k-NN、多重補值</td><td>零星缺值</td><td>缺值若與數值本身有關（高收入者不填），補或刪都會偏</td></tr>
+<tr><td>Box–Cox</td><td>$y^{(\lambda)}=\frac{y^\lambda-1}\lambda$，$\lambda=0$ 為 $\log y$</td><td>右偏的正數</td><td>保留順序，參數化改變大小</td></tr>
+<tr><td>分位數轉換</td><td>$\Psi^{-1}\circ\hat F$</td><td>硬轉成常態</td><td>丟掉「有多極端」的資訊</td></tr>
+<tr><td>Tukey 圍籬</td><td>$[Q_1-1.5\,\text{IQR},\,Q_3+1.5\,\text{IQR}]$</td><td>找離群值</td><td>偏態資料會誤抓；先取 log 再用</td></tr></tbody></table>
+<p>分位數轉換背後的定理也可能考：若 $X$ 的累積分布 $F$ 連續，則 $F(X)\sim U(0,1)$；反過來 $U\sim U(0,1)$ 時 $F^{-1}(U)$ 的分布就是 $F$，稱為反轉換抽樣（inverse transform sampling）。證明只有一行：$\mathbb P(F^{-1}(U)\le y)=\mathbb P(U\le F(y))=F(y)$。例如指數分布 $F(y)=1-e^{-y}$，$F^{-1}(u)=-\ln(1-u)$，丟 $u=0.5$ 得 $0.693$。</p>
+<div class="eg"><b>例題　標準化與資料洩漏</b><ol>
+<li>訓練集某特徵為 $2,4,6$，測試點為 $10$。</li>
+<li>正確做法只用訓練集：$\bar x=4$，$s=\sqrt{\frac{4+0+4}3}\approx1.633$（講義除以 $m$）。測試點 $z=(10-4)/1.633\approx3.674$。</li>
+<li>錯誤做法把測試點算進去：平均變 $5.5$，$s=\sqrt{\frac{12.25+2.25+0.25+20.25}{4}}\approx2.958$，$z\approx1.521$。測試點看起來沒那麼極端，因為它參與了自己的尺。</li>
+<li>同一特徵的 Tukey 圍籬示範：$Q_1=10,Q_3=20$ 時 IQR $=10$，內圍籬 $[-5,35]$，外圍籬 $[-20,50]$。$40$ 是輕度離群，$60$ 是極端離群。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>黃金規則：任何統計量（平均、最大值、補值、圍籬）都只在訓練資料上算，再原封不動套到驗證與測試。做 CV 時要在<b>每一折裡面</b>重算，先對全部資料標準化再切折，就已經洩漏了。另外，不要在分位數轉換之後用圍籬抓離群值，因為轉完一定是常態，永遠抓到約 $0.7\%$，和資料無關。</p></div>
+<h4>練習</h4>
+<details><summary>四季編成 $1,2,3,4$ 放進線性模型有什麼問題？季節要幾個 one-hot 欄？</summary><div>模型會以為冬天是春天的四倍，而且相鄰季節效果等距。有截距時用 3 欄，第四季當參考組。</div></details>
+<details><summary>LOO 比 5 折 CV 好在哪、壞在哪？</summary><div>每次用 $m-1$ 筆訓練，幾乎無偏地估計真實風險；但要訓練 $m$ 次，計算昂貴。</div></details>
+<details><summary>為什麼不能只切訓練和測試兩份來調超參數？</summary><div>用測試集選超參數，測試誤差就變成被最小化的對象，回報出來的數字會偏樂觀，不再代表泛化能力。</div></details>
+</section>
+
+<section class="u" id="u16"><h3>1.6　PAC 學習：要多少資料才夠</h3>
+<p>交叉驗證是事後檢查，這一節要事前保證：在還沒看到資料之前，就能說「給我這麼多筆，我保證八九不離十」。這個架構叫 PAC（probably approximately correct），直譯是「大概差不多對」：以至少 $1-\delta$ 的機率（大概），誤差不超過 $\varepsilon$（差不多）。最後的沒有白吃的午餐定理則畫出界線，說明不做任何假設就不可能有這種保證。</p>
+<div class="key"><h5>PAC 可學（PAC-learnable）與 agnostic PAC</h5><dl>
+<dt>定義</dt><dd>$\mathcal H$ 為 PAC 可學：存在演算法和函數 $m_{\mathcal H}(\varepsilon,\delta)$，使得對所有滿足可實現假設（realizability，某個 $h^*\in\mathcal H$ 有 $R(h^*)=0$）的 $\mathcal D$，只要 $m\ge m_{\mathcal H}(\varepsilon,\delta)$ 就有 $\mathbb P(R(f_S)\le\varepsilon)\ge1-\delta$。Agnostic 版拿掉假設，改成 $\mathbb P(R(f_S)-R^*_{\mathcal H}\le\varepsilon)\ge1-\delta$。</dd>
+<dt>推導</dt><dd>期望保證和高機率保證可互換：由 Markov，$\mathbb P(\text{超額}\gt\varepsilon)\le\mathbb E[\text{超額}]/\varepsilon$；反過來，損失不超過 $M$ 時 $\mathbb E[\text{超額}]\le\varepsilon+M\delta$。</dd>
+<dt>影響</dt><dd>$m_{\mathcal H}$ 不依賴 $\mathcal D$，是最壞情況保證。它回答「要多少資料」，不回答「演算法算不算得動」，後者要看 efficiently PAC-learnable（樣本數與時間都是多項式）。</dd>
+<dt>數值例</dt><dd>平面上的軸平行矩形，演算法取包住所有正例的最緊矩形：$m\ge\frac4\varepsilon\log\frac4\delta$。$\varepsilon=0.1,\delta=0.05$ 時 $40\ln80\approx175.3$，取 $176$ 筆。</dd>
+<dt>前提</dt><dd>Agnostic 只控制估計誤差，比較對象是 $R^*_{\mathcal H}$ 而不是 $R^*$，家族選太小它救不了。</dd></dl></div>
+<h4>推導：有限假說類，可實現情形，速度 $1/m$</h4>
+<p>把真實誤差大於 $\varepsilon$ 的叫壞假說。一個壞假說要騙過 ERM，必須在 $m$ 筆資料上全對，機率至多 $(1-\varepsilon)^m\le e^{-m\varepsilon}$。壞假說最多 $|\mathcal H|$ 個，由 union bound</p>
+$$\mathbb P(R(f_S)\gt\varepsilon)\le|\mathcal H|e^{-m\varepsilon}\le\delta\quad\Longleftarrow\quad m\ge\frac1\varepsilon\Bigl(\log|\mathcal H|+\log\frac1\delta\Bigr)$$
+<h4>推導：agnostic 情形，速度 $1/\sqrt m$</h4>
+<p>沒有完美假說時，壞假說不必全對，只要看起來比較好就行，所以要用 Hoeffding 量測偏差。對每個 $f$ 用 Hoeffding，再對 $|\mathcal H|$ 個做 union bound，得到一致收斂（uniform convergence）：以至少 $1-\delta$ 的機率</p>
+$$\sup_{f\in\mathcal H}|R(f)-\hat R_S(f)|\le M\sqrt{\frac{\log|\mathcal H|+\log(2/\delta)}{2m}}$$
+<p>配合 1.3 的「估計誤差不超過兩倍一致偏差」，$R(f_S)-R^*_{\mathcal H}\le2M\sqrt{\cdot}$。令它等於 $\varepsilon$，得 $m\ge\frac{2M^2}{\varepsilon^2}\bigl(\log|\mathcal H|+\log\frac2\delta\bigr)$。兩種情形的差別：有完美答案時一次失誤就能淘汰壞假說，沒有時得靠統計平均分辨細微差異，所以貴得多。</p>
+<figure class="fig" id="f-pac"><b>樣本數計算器：可實現與 agnostic</b>
+<label class="rng"><span>精度 $\varepsilon$</span><input type="range" id="pac-e" min="1" max="30" value="10"><output id="pac-eo"></output></label>
+<label class="rng"><span>失敗機率 $\delta$</span><input type="range" id="pac-d" min="1" max="30" value="5"><output id="pac-do"></output></label>
+<label class="rng"><span>假說數 $|\mathcal H|$</span><input type="range" id="pac-h" min="1" max="9" value="3"><output id="pac-ho"></output></label>
+<svg role="img" aria-label="所需樣本數隨精度變化"></svg><p class="read" id="pac-r"></p>
+<figcaption>縱軸是對數刻度。拉 $\varepsilon$ 變化最大，拉 $\delta$ 和 $|\mathcal H|$ 幾乎不動，因為後兩者只以對數進入。</figcaption></figure>
+<div class="key"><h5>沒有白吃的午餐（No Free Lunch, NFL）</h5><dl>
+<dt>定義</dt><dd>對任何學習演算法 $\mathcal A$ 與 $m\lt|\mathcal X|/2$，存在分布 $\mathcal D$ 使 $R^*=0$，但 $\mathbb E_S[R(\mathcal A(S))]\ge\frac14$，而且 $\mathbb P(R(\mathcal A(S))\ge\frac18)\ge\frac17$。</dd>
+<dt>推導</dt><dd><span class="x">補充</span>（講義這頁只有標題）取 $2m$ 個點，考慮所有 $2^{2m}$ 種標法。$m$ 筆樣本最多看到一半的點，沒看到的點在所有標法裡 0 和 1 各佔一半，演算法無論猜什麼平均都錯一半。沒看到的至少佔一半，平均錯誤 $\ge\frac12\cdot\frac12=\frac14$。平均都這麼差，至少有一種標法這麼差。最後用 Markov 的反向版本得到機率 $\frac17$：$\frac{1/4-1/8}{1-1/8}=\frac17$。</dd>
+<dt>影響</dt><dd>沒有對所有問題都好的演算法，學習一定要有歸納偏好（inductive bias）。推論：$\mathcal X$ 無限時，「所有函數」這個家族不是 PAC 可學的。它也是維度災難下界的證明工具。</dd>
+<dt>數值例</dt><dd>$\mathcal X=\{0,1\}^{20}$ 約有 105 萬個點，若家族是所有布林函數，少於約 52 萬筆就存在讓你平均錯 25% 以上的問題。</dd>
+<dt>前提</dt><dd>它說的是「對每個演算法都有一個壞分布」，不是「所有演算法在你的問題上一樣好」。順序是先固定 $\mathcal A$，再挑 $\mathcal D$。</dd></dl></div>
+<div class="eg"><b>例題　1000 個假說需要多少資料</b><p>$\varepsilon=0.1$、$\delta=0.05$、$M=1$。</p><ol>
+<li>可實現：$m\ge10(\ln1000+\ln20)=10(6.908+2.996)=99.04$，取 $100$ 筆。</li>
+<li>Agnostic：$m\ge\frac2{0.01}(\ln1000+\ln40)=200(6.908+3.689)=2119.3$，取 $2120$ 筆。</li>
+<li>$|\mathcal H|$ 增為一百萬：可實現約 $169$ 筆，只多了約 $69$ 筆。</li>
+<li>$d$ 個 32 位元參數的模型：$|\mathcal H|\le2^{32d}$，$\log|\mathcal H|\le32d\ln2\approx22d$，樣本需求和參數個數成正比。</li></ol></div>
+<div class="trap"><b>常見陷阱</b><p>universally consistent 和 PAC 不衝突。k-NN 對每個 $\mathcal D$ 終究會收斂，但速度可以隨 $\mathcal D$ 任意慢（NFL 第二版）；PAC 要求一個對所有 $\mathcal D$ 都適用的速度。差別就在「對所有 $\mathcal D$」放在「存在 $m$」之前還是之後。另外講義第 64 頁把 agnostic 的界寫成 $R(f_S)-R^*$，依照定理應為 $R(f_S)-R^*_{\mathcal H}$。</p></div>
+<h4>練習</h4>
+<details><summary>可實現情形下，$\varepsilon$ 減半，樣本數變幾倍？agnostic 呢？</summary><div>可實現 $m\propto1/\varepsilon$，2 倍；agnostic $m\propto1/\varepsilon^2$，4 倍。</div></details>
+<details><summary>$\mathcal H$ 是 $\{0,1\}^d\to\{0,1\}$ 的所有函數，為什麼有限卻學不動？</summary><div>$|\mathcal H|=2^{2^d}$，$\log|\mathcal H|=2^d\log2$，樣本數對 $d$ 是指數。NFL 說明這不是界太鬆，而是真的避不開。</div></details>
+<details><summary>最緊矩形演算法會不會有偽陽性？</summary><div>幾乎必然不會。學到的矩形包在真實矩形裡面，所以只可能把真正的正例判成負例。</div></details>
+</section>
+
+<section class="u" id="u17"><h3>1.7　線性迴歸：能算到底的模型</h3>
+<p>前面的界都是最壞情況，線性迴歸讓我們第一次能把風險精確算出來。它是最簡單的 ERM：家族是線性函數，損失是平方。因為每一步都有等號，過擬合不再是比喻，而是一條公式：訓練誤差比真實風險低多少，正比於參數個數除以樣本數。</p>
+<div class="key"><h5>普通最小平方法（ordinary least squares, OLS）</h5><dl>
+<dt>定義</dt><dd>$\hat R_S(\theta)=\frac1m\lVert X\theta-y\rVert_2^2$，$X\in\mathbb R^{m\times d}$ 每列是一筆資料。若 $X$ 行滿秩，$\hat\theta=(X^\top X)^{-1}X^\top y$。截距靠多加一欄 1。</dd>
+<dt>推導</dt><dd>代數：$\nabla\hat R_S=\frac2m(X^\top X\theta-X^\top y)=0$ 得正規方程式（normal equations），Hessian $\frac2mX^\top X\succ0$ 保證唯一最小。幾何：$X\hat\theta=\Pi y$ 是 $y$ 在 $\operatorname{im}(X)$ 上的<a href="#m1">投影</a>，兩條路給同一答案。</dd>
+<dt>影響</dt><dd>若 $y=X\theta_*+\varepsilon$，雜訊獨立、均值 0、變異 $\sigma^2$，則 $\mathbb E[\hat\theta\mid X]=\theta_*$（無偏），$\operatorname{Cov}(\hat\theta\mid X)=\sigma^2(X^\top X)^{-1}$。輸入幾乎不變動的方向，特徵值小，估計很不穩。</dd>
+<dt>數值例</dt><dd>見下方例題，$\hat\theta=(\frac56,\frac32)$。</dd>
+<dt>失效</dt><dd>$d\gt m$ 或特徵共線時 $X^\top X$ 不可逆，解有無限多個。可取最小範數解 $\theta^\dagger=X^\dagger y$（Moore–Penrose 虛反矩陣），或加 ridge。接近共線時雖可逆但 $\kappa$ 很大，數值不穩。</dd></dl></div>
+<h4>推導：過擬合的公式</h4>
+<p>訓練誤差。因為 $(I-\Pi)X=0$，殘差 $y-X\hat\theta=(I-\Pi)y=(I-\Pi)\varepsilon$，只剩雜訊沒被投影掉的部分。用 <a href="#m4">M4 的跡技巧</a>：</p>
+$$\mathbb E[\hat R_S(\hat\theta)]=\frac1m\mathbb E[\varepsilon^\top(I-\Pi)\varepsilon]=\frac{\sigma^2}m\operatorname{trace}(I-\Pi)=\sigma^2\,\frac{m-d}m$$
+<p>真實風險。對新的 $x$，$\mathbb E[R(\hat\theta)]-R^*=\mathbb E[(x^\top(\hat\theta-\theta_*))^2]=\frac{\sigma^2}m\mathbb E[\operatorname{trace}(\Sigma\hat\Sigma^{-1})]$，$\Sigma=\mathbb E[xx^\top]$，$\hat\Sigma=\frac1mX^\top X$。$A\mapsto\operatorname{trace}(\Sigma A^{-1})$ 是凸函數，由 Jensen 不等式得 $\ge\frac{\sigma^2d}m$。$R^*=\sigma^2$，兩式相減：</p>
+$$\mathbb E[R(\hat\theta)]-\mathbb E[\hat R_S(\hat\theta)]\ge\sigma^2\,\frac{2d}m$$
+<p>一半來自訓練誤差比 $\sigma^2$ 低了 $\sigma^2d/m$（把雜訊也擬合進去），另一半來自測試時比 $\sigma^2$ 高了至少 $\sigma^2d/m$（係數估不準）。輸入是高斯時有精確式 $\frac{\sigma^2d}{m-d-1}$（$m\gt d+1$），$m$ 靠近 $d$ 時爆炸。</p>
+<h4>真實函數不是線性時</h4>
+<p>OLS 仍有明確目標：最佳線性預測 $\theta_{\mathcal H}=\Sigma^{-1}\mathbb E[xy]$，也就是把 $f^*$ 投影到線性函數上。此時 $R(\theta)-R^*$ 剛好拆成近似誤差 $\mathbb E[(x^\top\theta_{\mathcal H}-f^*(x))^2]$ 加估計誤差 $\mathbb E[(x^\top(\theta-\theta_{\mathcal H}))^2]$，交叉項為 0。想降近似誤差，就把 $x$ 換成特徵 $\phi(x)$，例如 $(1,x,x^2,\dots,x^k)$。模型對 $\theta$ 還是線性，前面所有公式原封不動，只是 $d=k+1$。</p>
+<div class="eg"><b>例題　三個點的迴歸直線</b><ol>
+<li>資料 $(0,1),(1,2),(2,4)$，模型 $\hat y=\theta_0+\theta_1x$，$X=\begin{pmatrix}1&0\\1&1\\1&2\end{pmatrix}$。</li>
+<li>$X^\top X=\begin{pmatrix}3&3\\3&5\end{pmatrix}$，$X^\top y=\begin{pmatrix}7\\10\end{pmatrix}$，行列式 $15-9=6$。</li>
+<li>$\hat\theta=\frac16\begin{pmatrix}5&-3\\-3&3\end{pmatrix}\begin{pmatrix}7\\10\end{pmatrix}=\frac16\begin{pmatrix}5\\9\end{pmatrix}=\begin{pmatrix}5/6\\3/2\end{pmatrix}$。</li>
+<li>殘差 $(\frac16,-\frac13,\frac16)$：總和為 0，和 $(0,1,2)$ 的內積 $-\frac13+\frac13=0$，與每一欄垂直，正確。</li>
+<li>殘差平方和 $\frac1{36}+\frac4{36}+\frac1{36}=\frac16$，訓練 MSE $=\frac1{18}\approx0.056$。</li></ol>
+<p>過擬合數值：$\sigma^2=1$、$m=100$、$d=20$ 時，訓練誤差期望 $0.8$，真實風險至少 $1.2$，差距至少 $0.4$。</p></div>
+<div class="trap"><b>常見陷阱</b><p>解 OLS 的方法各有條件：正規方程式最快但誤差跟 $\kappa(X)^2$ 走；QR 只跟 $\kappa(X)$ 走；SVD 還能處理秩不足；梯度下降最通用但不是精確解。另外「OLS 是 minimax 最優」不代表它對每個 $\theta_*$ 都最好，只表示沒有估計量能在最壞情況下贏它。真實係數偏小時，有偏的 ridge 常常更好。</p></div>
+<h4>練習</h4>
+<details><summary>$m=d$ 且 $X$ 可逆時，訓練誤差是多少？這是好事嗎？</summary><div>$\sigma^2(m-d)/m=0$，完全內插。不是好事，此時係數的變異極大；高斯輸入下 $m\le d+1$ 時期望風險是無限大。</div></details>
+<details><summary>多項式迴歸還算線性模型嗎？</summary><div>算。線性指的是對參數 $\theta$ 線性，對 $x$ 可以是非線性。閉式解照用，但 Vandermonde 矩陣條件數很差，實務上改用正交多項式。</div></details>
+<details><summary>加入一個純雜訊特徵，訓練誤差與測試風險各怎麼變？</summary><div>訓練誤差不增（期望再降 $\sigma^2/m$），測試風險通常上升約 $\sigma^2/m$。</div></details>
+</section>
+</section>

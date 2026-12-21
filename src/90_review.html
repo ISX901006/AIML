@@ -1,0 +1,116 @@
+
+<section class="lec" id="contrast" data-nav="易混對照">
+<h2>易混淆概念對照</h2>
+<div class="lead"><p>選擇題最愛把兩個長得像的概念放在一起。這張表先給一句話的區別，再給一個能當場判斷的線索。讀的時候遮住右邊兩欄，試著自己講出差別，講不出來再點回原章節。</p></div>
+<table class="stack"><thead><tr><th>概念</th><th>差別</th><th>判斷線索</th></tr></thead><tbody>
+<tr><td><a href="#u11">$R(f)$ 與 $\hat R_S(f)$</a></td><td>未來平均損失；訓練平均損失</td><td>帽子加 $S$ 表示算得出來</td></tr>
+<tr><td><a href="#u13">偏差與近似誤差</a></td><td>平均輸出離 $f^*$ 多遠；家族最佳離 $f^*$ 多遠</td><td>加正則化時前者變，後者不變</td></tr>
+<tr><td><a href="#u16">可實現與 agnostic</a></td><td>家族裡有零風險的函數；不作假設</td><td>速度 $1/m$ 對 $1/\sqrt m$</td></tr>
+<tr><td><a href="#u16">PAC 與 universally consistent</a></td><td>對所有 $\mathcal D$ 同一個樣本數；每個 $\mathcal D$ 各自收斂</td><td>「對所有 $\mathcal D$」在樣本數之後還是之前</td></tr>
+<tr><td><a href="#m6">MLE 與 MAP</a></td><td>只看資料；資料加先驗</td><td>MAP 等於加正則化</td></tr>
+<tr><td><a href="#u22">$\ell_1$ 與 $\ell_2$</a></td><td>固定扣量、會歸零；按比例縮、不歸零</td><td>Laplace 先驗對高斯先驗；尖角對圓球</td></tr>
+<tr><td><a href="#u21">凸、嚴格凸、強凸</a></td><td>駐點即全域最小；最多一個最小點；恰好一個且收斂快</td><td>$\nabla^2f\succeq0$ 對 $\succeq\mu I$</td></tr>
+<tr><td><a href="#u25">GD 與 SGD</a></td><td>精確梯度；無偏但有雜訊的梯度</td><td>固定步長時一個收斂、一個抖動</td></tr>
+<tr><td><a href="#u25">epoch 與 iteration</a></td><td>看完全部資料一遍；更新一次參數</td><td>一個 epoch 有 $\lceil m/b\rceil$ 次 iteration</td></tr>
+<tr><td><a href="#u24">近端梯度與次梯度</a></td><td>目標能拆成平滑加簡單尖角；什麼都不要求</td><td>$O(1/t)$ 對 $O(1/\sqrt t)$</td></tr>
+<tr><td><a href="#u26">弱對偶與強對偶</a></td><td>$F(\alpha)\le f(x)$ 永遠成立；等號要凸加 Slater</td><td>非凸可能有間隙</td></tr>
+<tr><td><a href="#u33">hard 與 soft margin</a></td><td>不許違規；違規要付 $C\xi_i$</td><td>$\alpha_i\ge0$ 對 $0\le\alpha_i\le C$</td></tr>
+<tr><td><a href="#u33">$C$ 與 $\lambda$</a></td><td>錯誤的價格；複雜度的價格</td><td>$\lambda=\frac1{2mC}$，方向相反</td></tr>
+<tr><td><a href="#u31">precision 與 recall</a></td><td>分母是「我說是正的」；分母是「真的是正的」</td><td>正例比例改變時，precision 會變，recall 不變</td></tr>
+<tr><td><a href="#u34">Gini、熵與誤分類率</a></td><td>前兩者嚴格凹；後者分段線性</td><td>誤分類率可能增益為 0</td></tr>
+<tr><td><a href="#u35">bagging 與 boosting</a></td><td>平行、深樹、降變異；依序、淺樹、降偏差</td><td>樹越多，前者穩定，後者可能過擬合</td></tr>
+<tr><td><a href="#u35x">梯度提升與 XGBoost</a> <span class="x">補充</span></td><td>只用梯度，步長另外找；用梯度加 Hessian，正則化寫進增益</td><td>看到 $\frac{G^2}{H+\lambda}$ 就是 XGBoost</td></tr>
+<tr><td><a href="#x1">判別式與生成式</a> <span class="x">補充</span></td><td>學 $\mathbb P(y\mid x)$；學 $p(x\mid y)$ 再反推</td><td>能不能產生新的 $x$</td></tr>
+<tr><td><a href="#x2">ROC 與 PR</a> <span class="x">補充</span></td><td>不受正例比例影響；受影響</td><td>亂猜的基準是對角線，或 $\pi$</td></tr>
+<tr><td><a href="#u36">OVA 與 OVO</a></td><td>$K$ 個、用全部資料；$\binom K2$ 個、每個用兩類資料</td><td>核 SVM 常選 OVO</td></tr></tbody></table>
+</section>
+
+<section class="lec" id="exam" data-nav="模擬考">
+<h2>模擬考：36 題講義範圍，加 8 題補充</h2>
+<div class="lead"><p>題型依考試資訊設計，以概念判斷為主。點選項立即批改並顯示理由，答錯的題目會附上該回去看的章節。題目是自編的，不是考古題。最後 8 題來自講義外補充，準備考試時可以只按 L01、L02、L03。</p></div>
+<style>
+.qbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:14px 0;font-weight:700}
+.q{padding:18px 0 14px;border-top:1px solid var(--rule)}.q>p{font-weight:700;margin:0 0 8px}.q ol{list-style:none;padding:0;margin:0;display:grid;gap:6px;counter-reset:o}.q li{counter-increment:o;margin:0}
+.q li button{width:100%;min-height:44px;text-align:left;padding:8px 14px;border:1.5px solid var(--rule);background:none;cursor:pointer;line-height:1.6;display:grid;grid-template-columns:1.6em minmax(0,1fr)}.q li button::before{content:counter(o,upper-alpha);font-weight:700}
+.q li button:hover:enabled{border-color:var(--ink)}.q li button:disabled{cursor:default;color:inherit;opacity:1}.q li.ok button{border-color:var(--g);background:color-mix(in srgb,var(--g) 14%,transparent)}.q li.no button{border-color:var(--r);background:color-mix(in srgb,var(--r) 14%,transparent)}.q li.ok button::after,.q li.no button::after{grid-column:2;font-size:14px;font-weight:700}.q li.ok button::after{content:"正確答案"}.q li.no button::after{content:"你的選擇"}
+.q .e{margin-top:10px;padding:10px 14px;background:var(--pane)}.q .e p{margin:0}.js .q:not(.done) .e{display:none}
+</style>
+<div class="btns" id="qf"><button data-f="0" aria-pressed="true">全部</button><button data-f="1" aria-pressed="false">L01</button><button data-f="2" aria-pressed="false">L02</button><button data-f="3" aria-pressed="false">L03</button><button data-f="x" aria-pressed="false">講義外</button><button data-f="w" aria-pressed="false">只看答錯</button><button id="q-reset">重做</button></div>
+<div class="qbar"><span id="q-score" role="status">尚未作答</span></div>
+<!-- 新增題目：複製一個 .q；data-a 是正解序號（從 1 起），data-l 是講次 -->
+<div id="qs">
+<div class="q" data-l="1" data-a="3"><p>關於經驗風險 $\hat R_S$，哪一個敘述正確？</p><ol><li>對任何 $f$，$\hat R_S(f)$ 都是 $R(f)$ 的無偏估計</li><li>對 ERM 的輸出 $f_S$，$\mathbb E[\hat R_S(f_S)]=\mathbb E[R(f_S)]$</li><li>對事先固定的 $f$，$\hat R_S(f)$ 是 $R(f)$ 的無偏估計</li><li>只要 $m$ 夠大，$\hat R_S(f_S)$ 必定大於 $R(f_S)$</li></ol><div class="e"><p>無偏性要求 $f$ 與 $S$ 無關。$f_S$ 看過 $S$，訓練誤差通常偏低。見 <a href="#u11">1.1</a>。</p></div></div>
+<div class="q" data-l="1" data-a="1"><p>某疾病篩檢 $c_{FN}=19$、$c_{FP}=1$，某病人 $\eta(x)=0.08$，Bayes 分類器會如何判斷？</p><ol><li>判為陽性，因為門檻是 0.05</li><li>判為陰性，因為 0.08 小於 0.5</li><li>判為陰性，因為門檻是 0.95</li><li>資訊不足，還需要知道盛行率</li></ol><div class="e"><p>$\tau=\frac{1}{1+19}=0.05$，$0.08\ge0.05$。盛行率已經包含在 $\eta(x)$ 裡。見 <a href="#u12">1.2</a>。</p></div></div>
+<div class="q" data-l="1" data-a="2"><p>絕對損失 $|\hat y-y|$ 的 Bayes predictor 是什麼？</p><ol><li>條件期望 $\mathbb E[y\mid x]$</li><li>條件中位數</li><li>條件眾數</li><li>$\eta(x)$ 與 $\frac12$ 的比較</li></ol><div class="e"><p>導數為 $\mathbb P(y\lt\hat y\mid x)-\mathbb P(y\gt\hat y\mid x)$，左右平衡處是中位數。見 <a href="#u12">1.2</a>。</p></div></div>
+<div class="q" data-l="1" data-a="4"><p>何時 0–1 loss 的 Bayes risk 等於 0？</p><ol><li>訓練資料無限多時</li><li>假說類包含 $f^*$ 時</li><li>$\eta(x)$ 連續時</li><li>$\eta(x)\in\{0,1\}$ 幾乎必然成立時</li></ol><div class="e"><p>$R^*=\mathbb E[\min\{\eta,1-\eta\}]$ 為 0，等價於標籤由 $x$ 完全決定。和資料量、假說類都無關。見 <a href="#u12">1.2</a>。</p></div></div>
+<div class="q" data-l="1" data-a="2"><p>對 ridge 迴歸增大 $\lambda$，下列何者正確？</p><ol><li>近似誤差增加，偏差不變</li><li>線性函數家族的近似誤差不變，偏差增加</li><li>偏差與變異同時下降</li><li>變異增加，偏差下降</li></ol><div class="e"><p>家族還是線性函數，$R^*_{\mathcal H}$ 沒變；平均輸出被拉向 0，偏差增加、變異下降。見 <a href="#u13">1.3</a>。</p></div></div>
+<div class="q" data-l="1" data-a="1"><p>模型訓練誤差 2%、驗證誤差 20%，下列哪個做法最不可能有幫助？</p><ol><li>把多項式次數調高</li><li>增加訓練資料</li><li>加大正則化強度</li><li>改用 bagging</li></ol><div class="e"><p>差距大是變異主導。調高次數會讓變異更大，其他三個都在降變異。見 <a href="#u13">1.3</a>。</p></div></div>
+<div class="q" data-l="1" data-a="3"><p>關於 k-NN，何者錯誤？</p><ol><li>$k=1$ 且沒有重複輸入時，訓練誤差為 0</li><li>$k$ 變大時，變異下降、偏差上升</li><li>樣本數趨於無限時，1-NN 必定達到 Bayes risk</li><li>某特徵尺度特別大時，會主宰鄰居的選擇</li></ol><div class="e"><p>1-NN 只保證極限不超過 $2R^*$。要達到 $R^*$ 需要 $k\to\infty$、$k/m\to0$。見 <a href="#u14">1.4</a>。</p></div></div>
+<div class="q" data-l="1" data-a="4"><p>高維度中「距離集中」指的是什麼？</p><ol><li>資料點會聚集在原點附近</li><li>所有點到查詢點的距離都趨近 0</li><li>最近鄰的標籤必定和查詢點相同</li><li>最近與最遠的距離比值趨近 1</li></ol><div class="e"><p>距離本身約以 $\sqrt{d/6}$ 變大，但相對差異消失，「最近」不再有意義。見 <a href="#u14">1.4</a>。</p></div></div>
+<div class="q" data-l="1" data-a="2"><p>下列哪個流程有資料洩漏？</p><ol><li>切出測試集後，用訓練集的平均標準化測試集</li><li>先對全部資料標準化，再做 5 折交叉驗證</li><li>在每一折內用該折的訓練部分計算補值</li><li>選定超參數後，用訓練加驗證資料重新訓練</li></ol><div class="e"><p>全部資料的平均已經包含驗證折的資訊。前處理要放在每一折裡面。見 <a href="#u15">1.5</a>。</p></div></div>
+<div class="q" data-l="1" data-a="1"><p>Agnostic 有限假說類，要把 $\varepsilon$ 縮小為原來的 $\frac13$，樣本數大約要變幾倍？</p><ol><li>9 倍</li><li>3 倍</li><li>$\log3$ 倍</li><li>27 倍</li></ol><div class="e"><p>$m\propto1/\varepsilon^2$。若是可實現情形才是 3 倍。見 <a href="#u16">1.6</a>。</p></div></div>
+<div class="q" data-l="1" data-a="3"><p>No Free Lunch 定理說明了什麼？</p><ol><li>任何演算法在你的資料上表現都一樣</li><li>沒有演算法能達到 universally consistent</li><li>對每個演算法與固定的 $m$，都存在讓它表現差的分布</li><li>資料夠多時，不需要任何假設也有統一的收斂速度</li></ol><div class="e"><p>順序是先給演算法再挑分布。universally consistent 的演算法存在（k-NN），只是沒有統一速度。見 <a href="#u16">1.6</a>。</p></div></div>
+<div class="q" data-l="1" data-a="4"><p>OLS 在 $m=50,d=10,\sigma^2=1$ 的設定下，訓練誤差期望與真實風險下界分別是多少？</p><ol><li>$1.0$ 與 $1.0$</li><li>$1.2$ 與 $0.8$</li><li>$0.8$ 與 $1.0$</li><li>$0.8$ 與 $1.2$</li></ol><div class="e"><p>$\sigma^2\frac{m-d}m=0.8$，$\sigma^2+\sigma^2\frac dm=1.2$。見 <a href="#u17">1.7</a>。</p></div></div>
+<div class="q" data-l="2" data-a="2"><p>關於凸函數，何者正確？</p><ol><li>一定存在最小值</li><li>可微時，梯度為 0 的點是全域最小</li><li>最小值一定唯一</li><li>一定可微</li></ol><div class="e"><p>反例依序是 $e^x$、$f\equiv0$、$|x|$。見 <a href="#u21">2.1</a>。</p></div></div>
+<div class="q" data-l="2" data-a="1"><p>Lasso 會產生精確的零係數，最根本的原因是什麼？</p><ol><li>$|\theta|$ 在 0 有尖角，推力不隨 $\theta$ 變小而消失</li><li>$\ell_1$ 懲罰的數值一定比 $\ell_2$ 大</li><li>Lasso 用座標下降求解</li><li>Lasso 的目標函數非凸</li></ol><div class="e"><p>歸零是目標函數的性質，換演算法解一樣。Lasso 是凸的。見 <a href="#u22">2.2</a>。</p></div></div>
+<div class="q" data-l="2" data-a="3"><p>正交設計 $\hat\Sigma=I$、$\rho=(2,0.6)$、$\lambda=1$，依講義的目標函數，Lasso 解是什麼？</p><ol><li>$(1,\,0.3)$</li><li>$(1,\,0)$</li><li>$(1.5,\,0.1)$</li><li>$(2,\,0)$</li></ol><div class="e"><p>門檻是 $\lambda/2=0.5$，各扣 $0.5$。選項 A 是 ridge，選項 B 誤用門檻 $1$。見 <a href="#u22">2.2</a>。</p></div></div>
+<div class="q" data-l="2" data-a="4"><p>Ridge 對應哪一種 MAP 估計？</p><ol><li>均勻先驗</li><li>Laplace 先驗</li><li>Beta 先驗</li><li>零均值高斯先驗</li></ol><div class="e"><p>高斯密度取負對數得到 $\lVert\theta\rVert_2^2$。均勻先驗就是 MLE。見 <a href="#u22">2.2</a>。</p></div></div>
+<div class="q" data-l="2" data-a="2"><p>為什麼正則化之前要先標準化特徵？</p><ol><li>否則閉式解不存在</li><li>否則懲罰程度會隨單位改變</li><li>否則目標函數會變成非凸</li><li>否則截距無法估計</li></ol><div class="e"><p>公尺換成公分，係數差 100 倍，預測相同但懲罰不同。見 <a href="#u22">2.2</a>。</p></div></div>
+<div class="q" data-l="2" data-a="1"><p>表示定理的主要結論是什麼？</p><ol><li>最佳解是訓練點上核函數的線性組合</li><li>任何函數都可以由高斯核表示</li><li>每個核都是半正定的</li><li>核嶺迴歸的解一定稀疏</li></ol><div class="e"><p>$\hat f=\sum_i\hat\alpha_iK(x_i,\cdot)$，把無限維問題變成 $m$ 維。KRR 的 $\hat\alpha$ 一般不稀疏，SVM 才會。見 <a href="#u23">2.3</a>。</p></div></div>
+<div class="q" data-l="2" data-a="3"><p>高斯核寬 $\sigma$ 取得極小、$\lambda$ 也極小，會發生什麼？</p><ol><li>模型退化成常數</li><li>模型等同線性迴歸</li><li>幾乎穿過每個訓練點，變異很高</li><li>Gram 矩陣不再半正定</li></ol><div class="e"><p>$\mathbf K$ 接近單位矩陣，每個點只影響自己附近，過擬合。見 <a href="#u23">2.3</a>。</p></div></div>
+<div class="q" data-l="2" data-a="4"><p>二次函數的 Hessian 特徵值介於 2 與 50，固定步長 GD 保證收斂的範圍是什麼？</p><ol><li>$0\lt\gamma\lt1$</li><li>$0\lt\gamma\lt0.02$ 才會收斂，超過就發散</li><li>$0\lt\gamma\lt0.5$</li><li>$0\lt\gamma\lt0.04$</li></ol><div class="e"><p>$\gamma\lt2/\beta=2/50=0.04$。$1/\beta=0.02$ 是常用的安全值，不是發散的界線。見 <a href="#u24">2.4</a>。</p></div></div>
+<div class="q" data-l="2" data-a="1"><p>哪個目標函數不保證座標下降能到達全域最小？</p><ol><li>$|\theta_1-\theta_2|$ 加上平滑凸函數</li><li>平方損失加 $\lVert\theta\rVert_1$</li><li>平方損失加 $\lVert\theta\rVert_2^2$</li><li>Elastic Net</li></ol><div class="e"><p>不可微項必須能按座標拆開。$|\theta_1-\theta_2|$ 把兩個座標綁在一起，會卡在尖角。見 <a href="#u24">2.4</a>。</p></div></div>
+<div class="q" data-l="2" data-a="2"><p>關於 mini-batch 梯度，何者正確？</p><ol><li>是真實梯度的有偏估計</li><li>批次加倍，變異減半，標準差約降為 0.71 倍</li><li>批次加倍，標準差減半</li><li>固定步長下必定收斂到精確的最小值</li></ol><div class="e"><p>變異 $\propto1/b$，標準差 $\propto1/\sqrt b$。固定步長會在最小值附近抖動。見 <a href="#u25">2.5</a>。</p></div></div>
+<div class="q" data-l="2" data-a="3"><p>互補鬆弛 $\alpha_i^\star g_i(x^\star)=0$ 表示什麼？</p><ol><li>每個約束都必須是緊的</li><li>約束是緊的，乘子就一定大於 0</li><li>約束有餘裕時，乘子必為 0</li><li>所有乘子總和為 0</li></ol><div class="e"><p>$g_i(x^\star)\lt0$ 則 $\alpha_i^\star=0$。反向不成立，兩者可以同時為 0。見 <a href="#u26">2.6</a>。</p></div></div>
+<div class="q" data-l="2" data-a="4"><p>關於 Lagrange 對偶，何者在 $f$ 非凸時仍然成立？</p><ol><li>強對偶</li><li>KKT 是最佳解的充分條件</li><li>對偶間隙為 0</li><li>對偶函數是凹的，而且弱對偶成立</li></ol><div class="e"><p>對偶函數是線性函數族的下確界，必為凹；弱對偶只用到可行性。見 <a href="#u26">2.6</a>。</p></div></div>
+<div class="q" data-l="3" data-a="2"><p>提高分類門檻 $a$ 時，哪個敘述一定成立？</p><ol><li>precision 不會下降</li><li>recall 不會上升</li><li>FPR 不會下降</li><li>AUC 會改變</li></ol><div class="e"><p>門檻越高，抓到的正例只會變少或不變。precision 可能上下跳。AUC 與門檻無關。見 <a href="#u31">3.1</a>。</p></div></div>
+<div class="q" data-l="3" data-a="1"><p>AUC $=0.8$ 的正確解讀是什麼？</p><ol><li>隨機抽一正一負，正例分數較高的機率約為 0.8（平手算一半）</li><li>模型有 80% 的預測是對的</li><li>在最佳門檻下，召回率是 80%</li><li>被判為正的樣本中有 80% 是真的</li></ol><div class="e"><p>AUC 是排序品質。B 是 accuracy，D 是 precision。見 <a href="#u31">3.1</a>。</p></div></div>
+<div class="q" data-l="3" data-a="3"><p>凸替身 $\varphi$ 要校準，講義給的充分條件是什麼？</p><ol><li>$\varphi$ 處處可微</li><li>$\varphi$ 是 Lipschitz</li><li>$\varphi$ 在 0 可微且 $\varphi'(0)\lt0$</li><li>$\varphi(1)=0$</li></ol><div class="e"><p>只要在 0 附近方向正確，再加上凸性即可。hinge 在 1 不可微也沒關係。見 <a href="#u32">3.2</a>。</p></div></div>
+<div class="q" data-l="3" data-a="4"><p>Hard-margin SVM 訓練完，移除一個 $\alpha_i=0$ 的點後重新訓練，結果如何？</p><ol><li>margin 必定變寬</li><li>$b$ 會改變，$w$ 不變</li><li>無法確定</li><li>決策函數不變</li></ol><div class="e"><p>剩下的乘子仍滿足 KKT，解唯一，所以不變。這也是留一法界的關鍵。見 <a href="#u33">3.3</a>。</p></div></div>
+<div class="q" data-l="3" data-a="2"><p>Soft-margin SVM 中某點 $\xi_i=0.4$，何者正確？</p><ol><li>被判錯</li><li>在 margin 之內但判對，且 $\alpha_i=C$</li><li>剛好在 margin 上，$0\lt\alpha_i\lt C$</li><li>不是支持向量</li></ol><div class="e"><p>$\xi_i\gt0\Rightarrow\mu_i=0\Rightarrow\alpha_i=C$。$y_if(x_i)=0.6\gt0$，判對。見 <a href="#u33">3.3</a>。</p></div></div>
+<div class="q" data-l="3" data-a="1"><p>高斯核 SVM 過擬合時，該怎麼調？</p><ol><li>減小 $C$、增大 $\sigma$</li><li>增大 $C$、減小 $\sigma$</li><li>增大 $C$、增大 $\sigma$</li><li>改用 $\sigma\to0$</li></ol><div class="e"><p>$C$ 小等於 $\lambda$ 大，$\sigma$ 大讓邊界更平滑。見 <a href="#u33">3.3</a>。</p></div></div>
+<div class="q" data-l="3" data-a="3"><p>長樹時偏好 Gini 或熵、不用誤分類率，主要原因是什麼？</p><ol><li>誤分類率不是凹函數</li><li>誤分類率計算較慢</li><li>Gini 與熵嚴格凹，能分辨誤分類率看不出的改善</li><li>Gini 能保證找到全域最佳樹</li></ol><div class="e"><p>三者都凹，差別在「嚴格」。任何貪婪法都不保證全域最佳。見 <a href="#u34">3.4</a>。</p></div></div>
+<div class="q" data-l="3" data-a="4"><p>隨機森林比單純 bagging 多做了什麼？目的為何？</p><ol><li>替每棵樹加權，降低偏差</li><li>剪枝，降低單棵樹的變異</li><li>依序訓練，修正前一棵的錯</li><li>每次分裂只看隨機一部分特徵，降低樹之間的相關</li></ol><div class="e"><p>平均後的變異是 $\rho\sigma^2+\frac{1-\rho}B\sigma^2$，要降 $\rho$ 才能突破下限。見 <a href="#u35">3.5</a>。</p></div></div>
+<div class="q" data-l="3" data-a="2"><p>AdaBoost 可以看成什麼？</p><ol><li>hinge loss 上的次梯度下降</li><li>指數損失上的貪婪座標下降</li><li>0–1 loss 上的隨機梯度下降</li><li>交叉熵上的牛頓法</li></ol><div class="e"><p>每輪選一個座標 $h_t$ 並走到精確最佳步長 $\alpha_t$。見 <a href="#u35">3.5</a>。</p></div></div>
+<div class="q" data-l="3" data-a="1"><p>用完全長成的樹（訓練誤差 0）當 AdaBoost 的基礎分類器，會怎樣？</p><ol><li>$\alpha_1=\infty$，集成退化成那一棵樹</li><li>$\alpha_1=0$，第一棵被忽略</li><li>收斂更快，泛化更好</li><li>等同隨機森林</li></ol><div class="e"><p>$\alpha=\frac12\log\frac{1-\varepsilon}\varepsilon$ 在 $\varepsilon\to0$ 時趨於無限。boosting 需要適度弱的學習器。見 <a href="#u35">3.5</a>。</p></div></div>
+<div class="q" data-l="3" data-a="3"><p>交叉熵損失對分數向量 $f$ 的梯度是什麼？</p><ol><li>$e_y-p$</li><li>$f-e_y$</li><li>$p-e_y$</li><li>$-1/p_y$</li></ol><div class="e"><p>預測機率減 one-hot 答案。B 是平方損失的梯度。見 <a href="#u36">3.6</a>。</p></div></div>
+<div class="q" data-l="3" data-a="4"><p>$K=8$ 類，比較 OVA 與 OVO，何者正確？</p><ol><li>OVA 訓練 28 個、OVO 訓練 8 個</li><li>OVO 每個分類器使用全部資料</li><li>OVA 的分數天生可以互相比較</li><li>OVO 要訓練 28 個，但對核 SVM 可能反而比較快</li></ol><div class="e"><p>$\binom82=28$。每個只用約 $2m/K$ 筆，成本超線性時總和較低。見 <a href="#u36">3.6</a>。</p></div></div>
+<div class="q" data-l="x" data-a="2"><p>XGBoost 在長樹時，比一般梯度提升多用了什麼資訊？</p><ol><li>測試集的誤差</li><li>損失的二階導數，並把正則化寫進分裂增益</li><li>每棵樹的 OOB 誤差</li><li>特徵之間的相關矩陣</li></ol><div class="e"><p>$w^*=-\frac{G}{H+\lambda}$ 與分裂增益都用到 $H$。見 <a href="#u35x">3.5+</a>。</p></div></div>
+<div class="q" data-l="x" data-a="3"><p>XGBoost 某葉 $G=-6,H=2,\lambda=1$，最佳葉值是多少？</p><ol><li>$3$</li><li>$-2$</li><li>$2$</li><li>$-3$</li></ol><div class="e"><p>$-\frac{-6}{2+1}=2$。忘了 $\lambda$ 會得到 $3$。見 <a href="#u35x">3.5+</a>。</p></div></div>
+<div class="q" data-l="x" data-a="1"><p>LDA 的決策邊界是線性的，關鍵假設是什麼？</p><ol><li>各類共用同一個協方差矩陣</li><li>各類的先驗機率相同</li><li>各特徵彼此獨立</li><li>資料線性可分</li></ol><div class="e"><p>共用 $\Sigma$ 才能讓二次項抵消；先驗只移動截距。見 <a href="#x1">補充 1</a>。</p></div></div>
+<div class="q" data-l="x" data-a="4"><p>正例從 10% 降到 0.1%，模型的 TPR 與 FPR 函數不變，哪一項會明顯變差？</p><ol><li>AUC</li><li>recall</li><li>ROC 曲線</li><li>同一門檻下的 precision</li></ol><div class="e"><p>ROC 與 AUC 只看類別內的分布。見 <a href="#x2">補充 2</a>。</p></div></div>
+<div class="q" data-l="x" data-a="2"><p>溫度縮放取 $T=3$ 時，何者不變？</p><ol><li>交叉熵</li><li>預測類別</li><li>最大類別的機率</li><li>各類機率的比值</li></ol><div class="e"><p>除以正數不改變排序，但機率會變得較平均。見 <a href="#x2">補充 2</a>。</p></div></div>
+<div class="q" data-l="x" data-a="4"><p>Adam 的第一步更新量大約是多少？</p><ol><li>$\gamma|g|$</li><li>$\gamma g^2$</li><li>$\gamma/|g|$</li><li>$\gamma$</li></ol><div class="e"><p>$\hat m_1/\sqrt{\hat s_1}=g/|g|$，大小與梯度尺度無關。見 <a href="#x3">補充 3</a>。</p></div></div>
+<div class="q" data-l="x" data-a="1"><p>Stacking 的第二層模型應該用什麼當輸入？</p><ol><li>基礎模型的折外預測</li><li>基礎模型在自己訓練資料上的預測</li><li>測試集上的預測</li><li>只用最好的那個基礎模型的預測</li></ol><div class="e"><p>否則第二層會偏愛過擬合的基礎模型。見 <a href="#x4">補充 4</a>。</p></div></div>
+<div class="q" data-l="x" data-a="3"><p>Double descent 的尖峰通常出現在哪裡？</p><ol><li>參數個數趨近 0</li><li>參數個數趨近無限</li><li>模型剛好能完全擬合訓練資料的地方</li><li>正則化最強的地方</li></ol><div class="e"><p>線性迴歸中是 $d\approx m$。見 <a href="#x5">補充 5</a>。</p></div></div>
+</div>
+</section>
+
+<section class="lec" id="sheet" data-nav="公式速查">
+<h2>公式速查</h2>
+<div class="lead"><p>考前十分鐘用。這裡只留結論，每行都連回推導的位置。</p></div>
+<table class="stack"><thead><tr><th>主題</th><th>公式</th></tr></thead><tbody>
+<tr><td><a href="#m5">Hoeffding</a></td><td>$\varepsilon=(b-a)\sqrt{\frac{\log(2/\delta)}{2m}}$，$m\ge\frac{(b-a)^2}{2\varepsilon^2}\log\frac2\delta$</td></tr>
+<tr><td><a href="#u12">Bayes 分類</a></td><td>$f^*=\mathbf 1_{\eta\ge\tau}$，$\tau=\frac{c_{FP}}{c_{FP}+c_{FN}}$，$R^*=\mathbb E[\min\{\eta,1-\eta\}]$（0–1 loss）</td></tr>
+<tr><td><a href="#u13">Bias–variance</a></td><td>$\mathbb E_S[R(f_S)]=R^*+\text{bias}^2+\text{variance}$（平方損失）</td></tr>
+<tr><td><a href="#u14">1-NN</a></td><td>$\mathbb E[R(f_S)]\le2R^*+4L\sqrt d\,m^{-1/(d+1)}$</td></tr>
+<tr><td><a href="#u16">PAC 樣本數</a></td><td>可實現 $\frac1\varepsilon\bigl(\log|\mathcal H|+\log\frac1\delta\bigr)$；agnostic $\frac{2M^2}{\varepsilon^2}\bigl(\log|\mathcal H|+\log\frac2\delta\bigr)$</td></tr>
+<tr><td><a href="#u17">OLS</a></td><td>$\hat\theta=(X^\top X)^{-1}X^\top y$；訓練 $\sigma^2\frac{m-d}m$；超額風險 $\ge\sigma^2\frac dm$</td></tr>
+<tr><td><a href="#u22">Ridge／Lasso</a></td><td>$(X^\top X+m\lambda I)^{-1}X^\top y$；$S_{\lambda/2}(\rho)=\operatorname{sign}(\rho)\max\{|\rho|-\frac\lambda2,0\}$</td></tr>
+<tr><td><a href="#u23">Kernel ridge</a></td><td>$\hat f=\sum_i\hat\alpha_iK(x_i,\cdot)$，$\hat\alpha=(\mathbf K+m\lambda I)^{-1}y$</td></tr>
+<tr><td><a href="#u24">GD</a></td><td>$\gamma\lt2/\beta$；$O(\beta/t)$；強凸 $e^{-t/\kappa}$；Nesterov $e^{-t/\sqrt\kappa}$</td></tr>
+<tr><td><a href="#u26">KKT</a></td><td>$\nabla_x\mathcal L=0$，$g_i\le0$，$\alpha_i\ge0$，$\alpha_ig_i=0$</td></tr>
+<tr><td><a href="#u31">指標</a></td><td>$P=\frac{TP}{TP+FP}$，$R=\frac{TP}{TP+FN}$，$F_1=\frac{2TP}{2TP+FP+FN}$，$\text{FPR}=\frac{FP}{FP+TN}$</td></tr>
+<tr><td><a href="#u32">替身最小點</a></td><td>hinge $\operatorname{sign}(2\eta-1)$；exp $\frac12\log\frac\eta{1-\eta}$；logistic $\log\frac\eta{1-\eta}$</td></tr>
+<tr><td><a href="#u33">SVM</a></td><td>$\rho=\frac1{\lVert w\rVert}$，$w=\sum_i\alpha_iy_ix_i$，$0\le\alpha_i\le C$，$\lambda=\frac1{2mC}$</td></tr>
+<tr><td><a href="#u34">不純度</a></td><td>Gini $1-\sum_lp_l^2$；熵 $-\sum_lp_l\log_2p_l$；誤分類 $1-\max_lp_l$</td></tr>
+<tr><td><a href="#u35">AdaBoost</a></td><td>$\alpha_t=\frac12\log\frac{1-\varepsilon_t}{\varepsilon_t}$，$Z_t=2\sqrt{\varepsilon_t(1-\varepsilon_t)}$，$\hat R_S\le e^{-2\gamma^2T}$</td></tr>
+<tr><td><a href="#u35x">XGBoost</a> <span class="x">補充</span></td><td>$w^*=-\frac G{H+\lambda}$，$\text{Gain}=\frac12\bigl[\frac{G_L^2}{H_L+\lambda}+\frac{G_R^2}{H_R+\lambda}-\frac{G^2}{H+\lambda}\bigr]-\gamma$</td></tr>
+<tr><td><a href="#u36">Softmax</a></td><td>$p_y=\frac{e^{f_y}}{\sum_{y'}e^{f_{y'}}}$，$\ell=-\log p_y$，$\nabla_f\ell=p-e_y$</td></tr></tbody></table>
+<h4>和講義原文不一致的地方</h4>
+<p>整理時發現兩處疑似筆誤，這份講義採用更正後的版本。若老師有另外說明，以老師為準。</p>
+<ol><li>Lecture 01 第 64 頁：agnostic 的界寫成 $R(f_S)-R^*\le\cdots$，依第 61 至 63 頁的定理，左邊應為 $R(f_S)-R^*_{\mathcal H}$。</li><li>Lecture 02 第 69 頁 KKT 證明：$\nabla_{\alpha_i}\mathcal L(x,\cdot)=\nabla g_i(x)$ 應為 $g_i(x)$，前一式的求和也少了 $\alpha_i$ 的下標。</li></ol>
+<h4>之後會接上的內容</h4>
+<p>講義在前三講裡已經預告幾個主題：Rademacher complexity（處理無限大的假說類，接在 <a href="#u16">1.6</a> 之後）、OLS minimax 最優性的證明（接 <a href="#u17">1.7</a>）、弱學習與強學習等價的證明（接 <a href="#u35">3.5</a>），以及神經網路（接 <a href="#m3">M3 的鏈式法則</a>；momentum 與 Adam 可先看<a href="#x3">補充 3</a>）。新的講次會以同樣的五段結構加在 L03 之後，並補進課程地圖、對照表與模擬考。</p>
+</section>
+</main>
